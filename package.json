@@ -1,0 +1,16 @@
+{
+  "name": "guia-campus",
+  "private": true,
+  "description": "Guía interactiva del campus UPIIT: app móvil, panel web y backend en Supabase",
+  "workspaces": [
+    "compartido",
+    "app",
+    "web"
+  ],
+  "scripts": {
+    "app": "npm run start -w app",
+    "web": "npm run dev -w web",
+    "usuarios-demo": "node --env-file=.env scripts/crear-usuarios-demo.mjs",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  }
+}

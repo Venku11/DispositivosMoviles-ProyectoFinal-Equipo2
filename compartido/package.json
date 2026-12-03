@@ -1,0 +1,18 @@
+{
+  "name": "@guia/compartido",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Tipos y funciones de acceso a Supabase que usan la app y el panel web",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "@supabase/supabase-js": "^2.119.0"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "typescript": "~6.0.3"
+  }
+}
