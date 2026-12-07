@@ -1,5 +1,5 @@
-// Pantallas para usuarios con sesión. El Sprint 2 puede cambiar este Stack por pestañas
-// (Tabs) con Catálogo, Mapa, Escanear y Perfil.
+// Pantallas para usuarios con sesión: las pestañas (Catálogo, Mapa, Escanear, Perfil)
+// y, encima de ellas, el detalle de lugar, el detalle de evento y la realidad aumentada.
 import { Stack } from 'expo-router';
 import { colores } from '@/componentes/tema';
 
@@ -12,7 +12,7 @@ export default function AppLayout() {
         headerTitleStyle: { fontWeight: '700' },
       }}
     >
-      <Stack.Screen name="index" options={{ title: 'Guía del campus' }} />
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
     </Stack>
   );
 }
