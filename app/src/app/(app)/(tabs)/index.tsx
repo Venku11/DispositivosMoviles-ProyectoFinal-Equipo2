@@ -1,13 +1,15 @@
+
 // Catálogo de lugares: búsqueda, filtro por categoría, favoritos y actualización en tiempo real.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Categoria, Lugar } from '@guia/compartido';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -31,7 +33,6 @@ export default function Catalogo() {
   const [error, setError] = useState<string | null>(null);
   const [refrescando, setRefrescando] = useState(false);
 
-  // Cada carga recibe un número; si llega una respuesta vieja (por teclear rápido), se ignora.
   const numeroPeticion = useRef(0);
 
   const cargarLugares = useCallback(async () => {
@@ -50,13 +51,19 @@ export default function Catalogo() {
     }
   }, [busqueda, categoriaId]);
 
-  // Categorías y favoritos se cargan una sola vez.
+  // Las categorías se cargan una sola vez.
   useEffect(() => {
     api.categorias.listar().then(setCategorias).catch(() => {});
-    api.favoritos.ids().then(setFavoritos).catch(() => {});
   }, []);
 
-  // Recarga la lista al cambiar la búsqueda o la categoría (con una pequeña espera al teclear).
+  // Los favoritos se leen de nuevo cada vez que la pantalla vuelve a verse.
+  useFocusEffect(
+    useCallback(() => {
+      api.favoritos.ids().then(setFavoritos).catch(() => {});
+    }, []),
+  );
+
+  // Recarga la lista al cambiar la búsqueda o la categoría.
   useEffect(() => {
     const temporizador = setTimeout(() => {
       void cargarLugares();
@@ -64,11 +71,12 @@ export default function Catalogo() {
     return () => clearTimeout(temporizador);
   }, [cargarLugares, busqueda]);
 
-  // Tiempo real: si alguien publica o edita un lugar, la lista se actualiza sin recargar.
+  // Actualización en tiempo real.
   const recargar = useRef(cargarLugares);
   useEffect(() => {
     recargar.current = cargarLugares;
   }, [cargarLugares]);
+
   useEffect(
     () =>
       api.lugares.suscribirse(() => {
@@ -88,13 +96,14 @@ export default function Catalogo() {
 
   async function alternarFavorito(id: string) {
     const eraFavorito = favoritos.has(id);
-    // Se actualiza al instante y, si falla, se regresa al estado anterior.
+
     setFavoritos((actuales) => {
       const nuevos = new Set(actuales);
       if (eraFavorito) nuevos.delete(id);
       else nuevos.add(id);
       return nuevos;
     });
+
     try {
       await api.favoritos.alternar(id, eraFavorito);
     } catch (e) {
@@ -104,6 +113,7 @@ export default function Catalogo() {
         else nuevos.delete(id);
         return nuevos;
       });
+
       Alert.alert(
         'No se pudo actualizar el favorito',
         e instanceof Error ? e.message : 'Intenta de nuevo.',
@@ -141,6 +151,7 @@ export default function Catalogo() {
         )}
       </View>
 
+      {/* Categorías horizontales con altura suficiente para mostrar los chips completos. */}
       <FlatList
         horizontal
         data={categorias}
@@ -234,7 +245,12 @@ function Chip({
           color={activo ? colores.primarioTexto : (colorIcono ?? colores.textoSuave)}
         />
       )}
-      <Text style={[s.chipTexto, activo && s.chipTextoActivo]}>{texto}</Text>
+      <Text
+        style={[s.chipTexto, activo && s.chipTextoActivo]}
+        numberOfLines={1}
+      >
+        {texto}
+      </Text>
     </Pressable>
   );
 }
@@ -251,9 +267,8 @@ function TarjetaLugar({
   onAlternarFavorito: () => void;
 }) {
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
+
   return (
-    // La tarjeta es un View y tiene dos botones hermanos (abrir y favorito). No se anidan:
-    // en la web un botón dentro de otro botón es HTML inválido.
     <View style={s.tarjeta}>
       <Pressable
         onPress={onAbrir}
@@ -267,6 +282,7 @@ function TarjetaLugar({
             <MaterialCommunityIcons name="image-outline" size={36} color={colores.textoSuave} />
           </View>
         )}
+
         <View style={s.tarjetaCuerpo}>
           <Text style={s.nombre} numberOfLines={2}>
             {lugar.nombre}
@@ -298,7 +314,11 @@ function TarjetaLugar({
 }
 
 const s = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
+  pantalla: {
+    flex: 1,
+    backgroundColor: colores.fondo,
+  },
+
   buscador: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -311,37 +331,114 @@ const s = StyleSheet.create({
     margin: espacio.m,
     marginBottom: espacio.s,
   },
-  entrada: { flex: 1, paddingVertical: espacio.s + 2, color: colores.texto, fontSize: 16 },
-  categorias: { flexGrow: 0 },
-  categoriasContenido: { paddingHorizontal: espacio.m, gap: espacio.s, paddingBottom: espacio.s },
+
+  entrada: {
+    flex: 1,
+    paddingVertical: espacio.s + 2,
+    color: colores.texto,
+    fontSize: 16,
+  },
+
+  // En web se reserva espacio suficiente para que FlatList no recorte las cápsulas.
+  categorias: {
+    height: Platform.OS === 'web' ? 76 : 54,
+    minHeight: Platform.OS === 'web' ? 76 : 54,
+    flexGrow: 0,
+    flexShrink: 0,
+  },
+
+  categoriasContenido: {
+    paddingHorizontal: espacio.m,
+    paddingVertical: Platform.OS === 'web' ? 10 : 6,
+    gap: espacio.s,
+    alignItems: 'center',
+  },
+
   chip: {
+    height: Platform.OS === 'web' ? 48 : undefined,
+    minHeight: Platform.OS === 'web' ? 48 : 38,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: espacio.xs,
     backgroundColor: colores.superficie,
     borderRadius: 999,
     borderWidth: 1,
     borderColor: colores.borde,
-    paddingHorizontal: espacio.m,
-    paddingVertical: espacio.s,
+    paddingHorizontal: 14,
+    paddingVertical: Platform.OS === 'web' ? 0 : 7,
+    flexShrink: 0,
   },
-  chipActivo: { backgroundColor: colores.primario, borderColor: colores.primario },
-  chipTexto: { color: colores.texto, fontWeight: '600' },
-  chipTextoActivo: { color: colores.primarioTexto },
-  cargando: { marginTop: espacio.xl },
-  lista: { padding: espacio.m, gap: espacio.m },
-  vacio: { color: colores.textoSuave, textAlign: 'center', marginTop: espacio.xl },
+
+  chipActivo: {
+    backgroundColor: colores.primario,
+    borderColor: colores.primario,
+  },
+
+  chipTexto: {
+    color: colores.texto,
+    fontWeight: '600',
+    flexShrink: 0,
+  },
+
+  chipTextoActivo: {
+    color: colores.primarioTexto,
+  },
+
+  cargando: {
+    marginTop: espacio.xl,
+  },
+
+  // Espacio inferior para que la barra flotante no tape las tarjetas.
+  lista: {
+    padding: espacio.m,
+    paddingBottom: 100,
+    gap: espacio.m,
+  },
+
+  vacio: {
+    color: colores.textoSuave,
+    textAlign: 'center',
+    marginTop: espacio.xl,
+  },
+
   tarjeta: {
     backgroundColor: colores.superficie,
     borderRadius: radio,
     overflow: 'hidden',
   },
-  foto: { width: '100%', height: 150 },
-  sinFoto: { alignItems: 'center', justifyContent: 'center', backgroundColor: colores.borde },
-  tarjetaCuerpo: { padding: espacio.m, gap: espacio.xs },
-  nombre: { fontSize: 17, fontWeight: '700', color: colores.texto },
-  ubicacion: { color: colores.textoSuave },
-  borrador: { color: colores.textoSuave, fontStyle: 'italic' },
+
+  foto: {
+    width: '100%',
+    height: 150,
+  },
+
+  sinFoto: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.borde,
+  },
+
+  tarjetaCuerpo: {
+    padding: espacio.m,
+    gap: espacio.xs,
+  },
+
+  nombre: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colores.texto,
+  },
+
+  ubicacion: {
+    color: colores.textoSuave,
+  },
+
+  borrador: {
+    color: colores.textoSuave,
+    fontStyle: 'italic',
+  },
+
   corazon: {
     position: 'absolute',
     top: espacio.s,
