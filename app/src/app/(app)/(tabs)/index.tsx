@@ -9,6 +9,7 @@ import {
   Alert,
   FlatList,
   Image,
+  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -338,22 +339,24 @@ const s = StyleSheet.create({
     fontSize: 16,
   },
 
-  // Altura fija para evitar que los chips se recorten verticalmente.
+  // En web se reserva espacio suficiente para que FlatList no recorte las cápsulas.
   categorias: {
-    height: 54,
+    height: Platform.OS === 'web' ? 76 : 54,
+    minHeight: Platform.OS === 'web' ? 76 : 54,
     flexGrow: 0,
-    overflow: 'visible',
+    flexShrink: 0,
   },
 
   categoriasContenido: {
     paddingHorizontal: espacio.m,
-    paddingVertical: 6,
+    paddingVertical: Platform.OS === 'web' ? 10 : 6,
     gap: espacio.s,
     alignItems: 'center',
   },
 
   chip: {
-    minHeight: 38,
+    height: Platform.OS === 'web' ? 48 : undefined,
+    minHeight: Platform.OS === 'web' ? 48 : 38,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -363,7 +366,8 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colores.borde,
     paddingHorizontal: 14,
-    paddingVertical: 7,
+    paddingVertical: Platform.OS === 'web' ? 0 : 7,
+    flexShrink: 0,
   },
 
   chipActivo: {
