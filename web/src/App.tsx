@@ -5,6 +5,7 @@ import { ProveedorSesion } from './contexto/Sesion';
 import { IniciarSesion } from './paginas/IniciarSesion';
 import { Inicio } from './paginas/Inicio';
 import { Lugares } from './paginas/Lugares';
+import { LugarFormulario } from './paginas/LugarFormulario';
 import { Eventos } from './paginas/Eventos';
 import { EventoFormulario } from './paginas/EventoFormulario';
 import { Usuarios } from './paginas/Usuarios';
@@ -24,26 +25,8 @@ export default function App() {
           <Route element={<RequiereStaff><Plantilla /></RequiereStaff>}>
             <Route index element={<Inicio />} />
             <Route path="lugares" element={<Lugares />} />
-            <Route
-              path="lugares/nuevo"
-              element={
-                <Pendiente
-                  titulo="Nuevo lugar"
-                  sprint="Sprint 2"
-                  funciones={['api.lugares.crear(datos)']}
-                />
-              }
-            />
-            <Route
-              path="lugares/:id"
-              element={
-                <Pendiente
-                  titulo="Editar lugar"
-                  sprint="Sprint 2"
-                  funciones={['api.lugares.obtener(id)', 'api.lugares.actualizar(id, cambios)']}
-                />
-              }
-            />
+            <Route path="lugares/nuevo" element={<LugarFormulario />} />
+            <Route path="lugares/:id" element={<LugarFormulario />} />
             <Route path="eventos" element={<Eventos />} />
             <Route path="eventos/nuevo" element={<EventoFormulario />} />
             <Route path="eventos/:id" element={<EventoFormulario />} />
