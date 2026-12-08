@@ -147,6 +147,32 @@ code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-siz
   .contenido { padding: 1rem; }
 }
 
+/* ===== Lugares (Sprint 2) ===== */
+.lugares-barra { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.lugares-filtros { flex-direction: row; flex-wrap: wrap; align-items: flex-end; max-width: none; }
+.lugares-campo-ancho { flex: 1 1 240px; }
+.lugares-filtros select {
+  font: inherit;
+  font-weight: 400;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--fondo);
+  color: var(--texto);
+}
+.lugares-tabla-contenedor { overflow-x: auto; }
+.lugares-tabla { width: 100%; border-collapse: collapse; text-align: left; }
+.lugares-tabla th, .lugares-tabla td { padding: 0.75rem; border-bottom: 1px solid var(--borde); vertical-align: middle; }
+.lugares-tabla th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--texto-suave); }
+.lugares-tabla tbody tr:last-child td { border-bottom: 0; }
+.lugar-celda { display: flex; align-items: center; gap: 0.75rem; }
+.lugar-miniatura { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex-shrink: 0; background: var(--borde); }
+.lugares-tabla .insignia { display: inline-block; padding: 0.2rem 0.65rem; font-size: 0.8rem; font-weight: 700; }
+.lugares-tabla .insignia-publicado { background: var(--exito-fondo); color: var(--exito); }
+.lugares-tabla .insignia-borrador { background: var(--primario-suave); color: var(--primario); }
+.lugares-acciones { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.lugares-borrar { color: var(--error); }
+
 /* Eventos y usuarios (Sprint 2) */
 .lista-eventos { display: flex; flex-direction: column; gap: 1rem; }
 .evento { display: flex; gap: 1rem; }

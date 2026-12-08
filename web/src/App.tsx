@@ -4,6 +4,7 @@ import { Plantilla } from './componentes/Plantilla';
 import { ProveedorSesion } from './contexto/Sesion';
 import { IniciarSesion } from './paginas/IniciarSesion';
 import { Inicio } from './paginas/Inicio';
+import { Lugares } from './paginas/Lugares';
 import { Eventos } from './paginas/Eventos';
 import { EventoFormulario } from './paginas/EventoFormulario';
 import { Usuarios } from './paginas/Usuarios';
@@ -22,23 +23,24 @@ export default function App() {
 
           <Route element={<RequiereStaff><Plantilla /></RequiereStaff>}>
             <Route index element={<Inicio />} />
+            <Route path="lugares" element={<Lugares />} />
             <Route
-              path="lugares"
+              path="lugares/nuevo"
               element={
                 <Pendiente
-                  titulo="Lugares"
+                  titulo="Nuevo lugar"
                   sprint="Sprint 2"
-                  funciones={[
-                    'api.lugares.listar({ estado, categoriaId, busqueda })',
-                    'api.lugares.obtener(id)',
-                    'api.lugares.crear(datos) / actualizar(id, cambios)',
-                    'api.lugares.publicar(id, true|false)  // solo admin',
-                    'api.lugares.eliminar(id)  // solo admin',
-                    'api.lugares.agregarFoto(lugarId, url) / eliminarFoto(fotoId)',
-                    'api.archivos.subirFotoLugar(lugarId, archivo, nombre, tipo)',
-                    'api.archivos.subirModelo(lugarId, archivo)',
-                    'api.categorias.listar()',
-                  ]}
+                  funciones={['api.lugares.crear(datos)']}
+                />
+              }
+            />
+            <Route
+              path="lugares/:id"
+              element={
+                <Pendiente
+                  titulo="Editar lugar"
+                  sprint="Sprint 2"
+                  funciones={['api.lugares.obtener(id)', 'api.lugares.actualizar(id, cambios)']}
                 />
               }
             />
