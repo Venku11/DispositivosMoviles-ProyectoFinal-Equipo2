@@ -146,3 +146,89 @@ code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-siz
   .usuario { flex-direction: row; align-items: center; justify-content: space-between; width: 100%; }
   .contenido { padding: 1rem; }
 }
+
+/* ===== Lugares (Sprint 2) ===== */
+.lugares-barra {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.lugares-filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.lugares-campo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.lugares-campo-ancho {
+  flex: 1 1 240px;
+}
+.lugares-filtros select {
+  padding: 8px 10px;
+  border: 1px solid rgba(128, 128, 128, 0.4);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  color-scheme: light dark;
+}
+.lugares-tabla-contenedor {
+  overflow-x: auto;
+}
+.lugares-tabla {
+  width: 100%;
+  border-collapse: collapse;
+}
+.lugares-tabla th,
+.lugares-tabla td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.25);
+  vertical-align: middle;
+}
+.lugares-tabla th {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  opacity: 0.7;
+}
+.lugar-celda {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lugar-miniatura {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  background: rgba(128, 128, 128, 0.2);
+}
+.insignia {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.insignia-publicado {
+  background: rgba(46, 160, 90, 0.25);
+}
+.insignia-borrador {
+  background: rgba(220, 160, 0, 0.25);
+}
+.lugares-acciones {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lugares-borrar {
+  color: #d9534f;
+}
