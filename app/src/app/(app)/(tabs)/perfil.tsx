@@ -99,6 +99,10 @@ export default function Perfil() {
     router.push({ pathname: '/lugar/[id]', params: { id, origen: 'catalogo' } });
   }
 
+  function abrirEvento(id: string) {
+    router.push({ pathname: '/evento/[id]', params: { id } });
+  }
+
   const nombre = perfil?.nombre_completo || perfil?.nombre_usuario || '…';
   const inicial = nombre.trim().charAt(0).toUpperCase() || '?';
   const cargando = favoritos === null && historial === null && eventos === null && !error;
@@ -190,7 +194,13 @@ export default function Perfil() {
           <Text style={s.vacio}>No hay eventos próximos.</Text>
         ) : (
           eventos.map((evento) => (
-            <View key={evento.id} style={s.evento}>
+            <Pressable
+              key={evento.id}
+              style={({ pressed }) => [s.evento, pressed && s.eventoPresionado]}
+              onPress={() => abrirEvento(evento.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver detalles del evento ${evento.titulo}`}
+            >
               <MaterialCommunityIcons
                 name="calendar-clock"
                 size={24}
@@ -201,7 +211,7 @@ export default function Perfil() {
                 <Text style={s.filaDetalle}>{formatearFechaHora(evento.inicio)}</Text>
                 {evento.lugar && <Text style={s.filaDetalle}>{evento.lugar.nombre}</Text>}
               </View>
-            </View>
+            </Pressable>
           ))
         )}
       </Seccion>
@@ -306,4 +316,5 @@ const s = StyleSheet.create({
     borderRadius: radio,
     padding: espacio.m,
   },
+  eventoPresionado: { opacity: 0.75 },
 });
