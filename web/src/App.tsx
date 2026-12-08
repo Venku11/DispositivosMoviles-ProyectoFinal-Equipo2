@@ -5,6 +5,9 @@ import { ProveedorSesion } from './contexto/Sesion';
 import { IniciarSesion } from './paginas/IniciarSesion';
 import { Inicio } from './paginas/Inicio';
 import { Lugares } from './paginas/Lugares';
+import { Eventos } from './paginas/Eventos';
+import { EventoFormulario } from './paginas/EventoFormulario';
+import { Usuarios } from './paginas/Usuarios';
 import { Pendiente } from './paginas/Pendiente';
 import { Restablecer } from './paginas/Restablecer';
 import { SinAcceso } from './paginas/SinAcceso';
@@ -41,23 +44,9 @@ export default function App() {
                 />
               }
             />
-            <Route
-              path="eventos"
-              element={
-                <Pendiente
-                  titulo="Eventos"
-                  sprint="Sprint 2"
-                  funciones={[
-                    'api.eventos.proximos({ incluirPasados: true })',
-                    'api.eventos.crear(datos) / actualizar(id, cambios)',
-                    'api.eventos.publicar(id)  // solo admin',
-                    'api.eventos.notificar(id)  // solo admin: manda la notificación push',
-                    'api.eventos.eliminar(id)  // solo admin',
-                    'api.archivos.subirFotoEvento(eventoId, archivo)',
-                  ]}
-                />
-              }
-            />
+            <Route path="eventos" element={<Eventos />} />
+            <Route path="eventos/nuevo" element={<EventoFormulario />} />
+            <Route path="eventos/:id" element={<EventoFormulario />} />
             <Route
               path="estadisticas"
               element={
@@ -78,11 +67,7 @@ export default function App() {
               path="usuarios"
               element={
                 <RequiereAdmin>
-                  <Pendiente
-                    titulo="Usuarios"
-                    sprint="Sprint 2"
-                    funciones={['api.usuarios.listar()', "api.usuarios.cambiarRol(id, 'guia')"]}
-                  />
+                  <Usuarios />
                 </RequiereAdmin>
               }
             />
