@@ -205,3 +205,16 @@ code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-siz
   .tabla-usuarios td { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: 0.5rem; border: 0; padding: 0.45rem 0.75rem; }
   .tabla-usuarios td::before { content: attr(data-label); color: var(--texto-suave); font-weight: 700; }
 }
+
+
+/* ===== Fotos y modelo de lugar (Sprint 2) ===== */
+.medios { display: flex; flex-direction: column; gap: 0.75rem; max-width: 620px; }
+.medios h2, .medios h3, .medios p { margin: 0; }
+.medios h3 { margin-top: 0.5rem; font-size: 1rem; }
+.medios-campo { display: flex; flex-direction: column; gap: 0.35rem; font-weight: 600; font-size: 0.95rem; }
+.medios-campo input[type="file"] { max-width: 100%; font-weight: 400; }
+.medios-portada { display: block; width: min(100%, 360px); max-height: 240px; object-fit: cover; border-radius: 8px; }
+.medios-galeria { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 0.75rem; }
+.medios-galeria li { border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; background: var(--fondo); }
+.medios-galeria img { display: block; width: 100%; height: 110px; object-fit: cover; }
+.medios-foto-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem; padding: 0.35rem 0.5rem; }
