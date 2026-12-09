@@ -1,10 +1,11 @@
 // Formulario de lugar del panel: crear y editar (Sprint 2).
-// La foto de portada, la galería y el modelo 3D se agregan en la pantalla de edición.
+// Al editar, debajo del formulario aparece el bloque de fotos y modelo 3D (LugarMedios).
 import { puede, type Categoria, type LugarDetalle } from '@guia/compartido';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
+import { LugarMedios } from './LugarMedios';
 
 function aNumero(valor: string): number {
   return valor.trim() === '' ? Number.NaN : Number(valor);
@@ -13,9 +14,12 @@ function aNumero(valor: string): number {
 export function LugarFormulario() {
   const { id } = useParams();
   const navegar = useNavigate();
+  const ubicacionActual = useLocation();
   const { perfil } = useSesion();
   const editando = Boolean(id);
   const esAdmin = puede.publicar(perfil);
+  const recienCreado =
+    (ubicacionActual.state as { recienCreado?: boolean } | null)?.recienCreado === true;
 
   const [nombre, setNombre] = useState('');
   const [descripcion, setDescripcion] = useState('');
@@ -35,6 +39,11 @@ export function LugarFormulario() {
   useEffect(() => {
     let activo = true;
     async function cargar() {
+      if (id) {
+        setCargando(true);
+        setLugar(null);
+        setError(null);
+      }
       try {
         const lista = await api.categorias.listar();
         if (activo) setCategorias(lista);
@@ -64,6 +73,13 @@ export function LugarFormulario() {
       activo = false;
     };
   }, [id]);
+
+  // Vuelve a leer solo el lugar (fotos y modelo), sin tocar lo que se esté escribiendo en el formulario.
+  async function recargarLugar() {
+    if (!id) return;
+    const datos = await api.lugares.obtener(id);
+    if (datos) setLugar(datos);
+  }
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -112,10 +128,12 @@ export function LugarFormulario() {
       };
       if (id) {
         await api.lugares.actualizar(id, datos);
+        navegar('/lugares', { replace: true });
       } else {
-        await api.lugares.crear({ ...datos, publicado: false });
+        const creado = await api.lugares.crear({ ...datos, publicado: false });
+        // Se abre la edición del lugar nuevo para poder agregarle fotos y el modelo 3D.
+        navegar(`/lugares/${creado.id}`, { replace: true, state: { recienCreado: true } });
       }
-      navegar('/lugares', { replace: true });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -164,6 +182,11 @@ export function LugarFormulario() {
         )}
       </header>
 
+      {recienCreado && (
+        <p className="exito" role="status">
+          Lugar creado como borrador. Ahora puedes agregarle fotos y el modelo 3D más abajo.
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
@@ -241,13 +264,15 @@ export function LugarFormulario() {
 
         <div className="acciones-evento">
           <button className="boton" type="submit" disabled={guardando}>
-            {guardando ? 'Guardando…' : 'Guardar lugar'}
+            {guardando ? 'Guardando…' : editando ? 'Guardar cambios' : 'Crear lugar'}
           </button>
           <Link className="boton-secundario" to="/lugares">
-            Cancelar
+            {editando ? 'Volver a lugares' : 'Cancelar'}
           </Link>
         </div>
       </form>
+
+      {lugar && <LugarMedios lugar={lugar} alCambiar={recargarLugar} />}
     </>
   );
 }
