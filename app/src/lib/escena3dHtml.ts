@@ -2,7 +2,19 @@
 // 1) Recorrido 3D interactivo del campus UPIIT con Three.js (recorrido-3d.tsx).
 // 2) Visor AR con <model-viewer> + Plan B 3D interactivo en Three.js (ar/[id].tsx).
 
-import { ANEXOS_VOXELES, type AcabadoZona, type BloqueAulas, type LadoAcceso } from './maquetaCampus';
+import {
+  ACCESO_SUR_VOXELES,
+  ANEXOS_VOXELES,
+  CARACOL_AUDITORIO_VOXELES,
+  ESCALERA_LOBBY_VOXELES,
+  PUERTAS_EDIFICIO_VOXELES,
+  RAMPA_LOBBY_VOXELES,
+  SENDA_AGORA_VOXELES,
+  SENDAS_LOBBY_VOXELES,
+  type AcabadoZona,
+  type BloqueAulas,
+  type LadoAcceso,
+} from './maquetaCampus';
 import { CODIGO_MAQUETA_VOXELES } from './maquetaVoxelesHtml';
 
 export type ZonaParaEscena = {
@@ -255,6 +267,8 @@ export function generarHtmlRecorrido3D(
         var voxeles = typeof crearMaquetaVoxeles === 'function'
           ? crearMaquetaVoxeles(THREE, scene, gruposNivel, interactivos)
           : null;
+        var accesoSur = ${JSON.stringify(ACCESO_SUR_VOXELES)};
+        var bordeSur = 30.1 + accesoSur.desplazamiento;
         if (voxeles) {
           renderer.outputEncoding = THREE.sRGBEncoding;
           renderer.shadowMap.autoUpdate = false;
@@ -263,7 +277,7 @@ export function generarHtmlRecorrido3D(
           sueloBase.position.y = -4.15;
           sueloBase.material.color.set('#DCE5E3');
           grilla.visible = false;
-          voxeles.plataforma();
+          voxeles.plataforma(bordeSur);
         }
 
         // Materiales estructurales reutilizables
@@ -344,15 +358,19 @@ export function generarHtmlRecorrido3D(
         }
         if (voxeles) {
           // Prolongación local de la losa bajo la caseta, sin extenderla bajo las aulas o el patio.
-          caja(gruposNivel.pb, 10.6, -3.12, 16.3, 7.6, 0.24, 7.95, matLosaPB);
+          var extremoCasetaPB = accesoSur.casetaZ + 2.57;
+          caja(gruposNivel.pb, 10.6, -3.12, (12.325 + extremoCasetaPB) / 2,
+            7.6, 0.24, extremoCasetaPB - 12.325, matLosaPB);
           // Calle al sureste a cota 0. La calzada gira alrededor de las casetas y baja hacia los cajones.
           var matCalle = new THREE.MeshStandardMaterial({ color: '#889A9E', roughness: 0.92 });
-          caja(gruposNivel.pb, 28.75, -1.65, 25.5, 3.52, 3.3, 4.25, matCalle);
-          voxeles.rampa('pb', [
+          caja(gruposNivel.pb, 28.75, -1.65, 25.5 + accesoSur.desplazamiento, 3.52, 3.3, 4.25, matCalle);
+          var calzadaSur = [
             [27, 0, 25.5], [22.5, -0.72, 25.05], [17.5, -1.47, 24.2],
             [12.4, -2.18, 22.65], [8.15, -2.72, 21.8],
-            [5.55, -2.97, 19.1], [5.3, -2.97, 11.25],
-          ], 3.45, true);
+            [5.55, -2.97, 19.1],
+          ].map(function (punto) { return [punto[0], punto[1], punto[2] + accesoSur.desplazamiento]; });
+          calzadaSur.push([5.3, -2.97, 11.25]);
+          voxeles.rampa('pb', calzadaSur, 3.45, true);
           // Dos tramos con retorno al este de las casetas, según Planta Baja.
           var caseta = ZONAS.find(function (zona) { return zona.id === 'p1-caseta-vigilancia'; }).geometria;
           voxeles.escalera('pb', 'p1', 12.48, -3, caseta.z - 1.2, 16.25, -1.5, caseta.z - 1.2, 1.34, 8, true);
@@ -375,27 +393,42 @@ export function generarHtmlRecorrido3D(
         // ===================================================================
         if (voxeles) {
           // Losas separadas para que el Lobby quede por encima del Domo y los laboratorios.
+          var puertasEdificio = ${JSON.stringify(PUERTAS_EDIFICIO_VOXELES)};
+          voxeles.fachadaPrincipal(puertasEdificio);
           caja(gruposNivel.p1, 0, -0.57, -0.78, 25.0, 0.24, 15.36, matLosa);
           caja(gruposNivel.p1, -1.86, -0.09, -5.7, 16.24, 0.24, 6.36, matLosa);
           caja(gruposNivel.p1, 9.35, -0.09, -5.17, 6.3, 0.24, 6.54, matLosa);
-          caja(gruposNivel.p1, -3.0, -0.09, 9.56, 19, 0.24, 3.62, matPasillo);
+          caja(gruposNivel.p1, -3.0, -0.09, (7.7 + puertasEdificio.lobby.z) / 2,
+            19, 0.24, puertasEdificio.lobby.z - 7.7, matPasillo);
           // La explanada queda ligeramente por debajo del Lobby. El ala de vigilancia
           // queda al ras del desembarco de la escalera y deja visible la calzada al sur.
-          caja(gruposNivel.p1, -3.15, -0.42, 16.0, 19.7, 0.24, 9.6, matPasillo);
-          caja(gruposNivel.p1, 7.62, -0.12, 15.92, 1.84, 0.24, 9.44, matPasillo);
-          caja(gruposNivel.p1, 10.53, -0.12, 17.10, 3.98, 0.24, 7.08, matPasillo);
-          // Galería exterior que da acceso al descanso intermedio en Piso 1.
-          caja(gruposNivel.p1, 12.89, -0.07, 12.29, 0.94, 0.24, 3.94, matPasillo);
+          var bordeExplanada = accesoSur.entrada[2] + 1.36;
+          var matExplanada = new THREE.MeshStandardMaterial({ color: '#738591', roughness: 0.94 });
+          caja(gruposNivel.p1, 0.93, -0.42, (puertasEdificio.lobby.z + bordeExplanada) / 2,
+            27.92, 0.24, bordeExplanada - puertasEdificio.lobby.z, matExplanada);
+          // Antesala exterior y recorrido por el lado abierto de la media luna.
+          caja(gruposNivel.p1, 19.32, -0.42, 24.7, 8.86, 0.24, 6.8, matExplanada);
+          voxeles.rampa('p1', ${JSON.stringify(SENDA_AGORA_VOXELES)}, 1.45, false);
+          caja(gruposNivel.p1, 7.37, -0.07, 12.87, 2.34, 0.24, 3.82, matPasillo);
+          caja(gruposNivel.p1, 10.32, -0.12, accesoSur.casetaZ + 0.29, 6.28, 0.24, 4.88, matPasillo);
+          voxeles.rampa('p1', [[12.1, -0.27, accesoSur.explanadaZ], [12.48, 0, accesoSur.casetaZ - 2.15]], 1.01, false);
+          // El pasillo oeste desemboca directamente en el descanso del caracol.
+          caja(gruposNivel.p1, 6.59, -0.07, 11.19, 0.98, 0.24, 1.3, matPasillo);
+          var sendasLobby = ${JSON.stringify(SENDAS_LOBBY_VOXELES)};
+          [sendasLobby.comun, sendasLobby.rampa, sendasLobby.escalera].forEach(function (senda, i) {
+            // La loseta se lee sobre la explanada y sobre el umbral sin caras coplanares.
+            var alzado = 0.014 + i * 0.004;
+            voxeles.rampa('p1', senda.map(function (punto) {
+              return [punto[0], punto[1] + alzado, punto[2]];
+            }), i === 0 ? 1.36 : 1.04, false);
+          });
+          voxeles.rampa('p1', ${JSON.stringify(RAMPA_LOBBY_VOXELES)}, 1.01, false);
+          var escaleraLobby = ${JSON.stringify(ESCALERA_LOBBY_VOXELES)};
+          voxeles.escalera('p1', 'p1', ...escaleraLobby.pie, ...escaleraLobby.cabecera, 1.12, 3, false, true);
           voxeles.rampa('p1', [
-            [-7.85, -0.26, 15.97], [-7.85, -0.26, 15.42],
-            [-2.75, -0.16, 15.42], [-2.75, -0.16, 13.92],
-            [-7.85, -0.06, 13.92], [-7.85, -0.06, 12.42],
-            [-5.2, 0.05, 12.42], [-5.2, 0.05, 11.23],
-          ], 1.01, false);
-          voxeles.escalera('p1', 'p1', -1.26, -0.27, 13.22, -1.26, 0.05, 12.25, 1.11, 3, false);
-          voxeles.rampa('p1', [
-            [-1.26, 0.055, 12.25], [-1.26, 0.055, 11.79], [-5.2, 0.055, 11.79],
-          ], 0.86, false);
+            escaleraLobby.cabecera, [puertasEdificio.lobby.x, 0.05, escaleraLobby.cabecera[2]],
+            [puertasEdificio.lobby.x, puertasEdificio.lobby.piso, puertasEdificio.lobby.z],
+          ], 1.05, false);
 
           // Los dos pasillos y el patio de Aulas son exteriores y desembocan hacia el Domo.
           caja(gruposNivel.p1, -16.35, -0.56, -16.65, 15.35, 0.17, 1.4, matPasillo);
@@ -404,14 +437,26 @@ export function generarHtmlRecorrido3D(
           caja(gruposNivel.p1, -15.52, -0.58, -7.29, 7.42, 0.16, 1.5, matPasillo);
           caja(gruposNivel.p1, -21.22, -0.63, -6.7, 4.92, 0.24, 2.74, matPasillo);
           voxeles.rampa('p1', [[-11.45, -0.50, -7.30], [-11.45, -0.43, 3.65]], 1.65, false);
-          voxeles.rampa('p1', [[-8.4, 0, -8.08], [-8.4, -0.375, -10.92]], 1.9, false);
+          voxeles.rampa('p1', [
+            [puertasEdificio.aulas.x, -0.50, -7.30],
+            [puertasEdificio.aulas.x, puertasEdificio.aulas.piso, puertasEdificio.aulas.z],
+            [puertasEdificio.aulas.x, -0.375, -10.92],
+          ], 1.52, false);
+          voxeles.rampa('p1', [
+            [puertasEdificio.banos.x, 0.05, -7.95],
+            [puertasEdificio.banos.x, puertasEdificio.banos.piso, puertasEdificio.banos.z],
+            [puertasEdificio.banos.x, -0.375, -10.15],
+          ], 1.46, false);
+          caja(gruposNivel.p1, 6.45, -0.5, -12.12, 1.45, 0.22, 4.0, matPasillo);
+          caja(gruposNivel.p1, 8.02, -0.583, -14.1, 3.44, 0.20, 1.05, matPasillo);
 
           // Rampa accesible al oeste y dos bajadas de tres escalones en la línea del Lobby.
           voxeles.rampa('p1', [
             [-11.87, 0.05, 7.8], [-11.87, -0.43, 4.35], [-11.87, -0.43, 3.65], [-9.5, -0.43, 3.65],
           ], 0.93, false);
           voxeles.escalera('p1', 'p1', -10.66, -0.43, 6.25, -10.66, 0.05, 7.76, 1.04, 3);
-          voxeles.escalera('p1', 'p1', 5.47, -0.43, 6.25, 5.47, 0.05, 7.76, 1.23, 3);
+          voxeles.escalera('p1', 'p1', puertasEdificio.lobby.x, -0.43, 6.25,
+            puertasEdificio.lobby.x, 0.05, 7.76, 1.23, 3);
           voxeles.barandal(-9.96, -1.69, -1.64, -1.69, 'p1', -0.43);
           voxeles.barandal(-9.96, 5.66, -1.64, 5.66, 'p1', -0.43);
           voxeles.barandal(-1.64, -1.69, -1.64, 5.66, 'p1', -0.43);
@@ -424,19 +469,19 @@ export function generarHtmlRecorrido3D(
           // Patio: sube hacia el este y gira al sur en el descanso del Piso 2.
           voxeles.escalera('p1', 'p2', 0.75, -0.375, -10.15, 5.6, 3.8, -10.15, 1.52, 20, true);
           voxeles.descanso('p1', 'p2', 6.43, 3.8, -9.67, 1.72, 2.5);
-          // Núcleo sureste. Parte de la entrada semihundida, alcanza el Lobby
-          // por el descanso este y sigue una vuelta cuadrada hasta el Piso 2.
-          voxeles.descanso('p1', 'p1', 9.06, -0.8, 10.89, 1.15, 1.17);
-          voxeles.escalera('p1', 'p1', 9.61, -0.8, 10.89, 11.33, 0.05, 10.89, 1.08, 5, true);
-          voxeles.descanso('p1', 'p2', 11.88, 0.05, 10.89, 1.18, 1.18);
-          voxeles.escalera('p1', 'p2', 11.88, 0.05, 11.45, 11.88, 0.75, 12.37, 1.08, 4, true);
-          voxeles.descanso('p1', 'p2', 11.88, 0.75, 12.92, 1.17, 1.17);
-          voxeles.escalera('p1', 'p2', 11.33, 0.75, 12.92, 9.61, 1.85, 12.92, 1.08, 6, true);
-          voxeles.descanso('p1', 'p2', 9.06, 1.85, 12.92, 1.17, 1.17);
-          voxeles.escalera('p1', 'p2', 9.06, 1.85, 12.37, 9.06, 2.55, 11.45, 1.08, 4, true);
-          voxeles.descanso('p1', 'p2', 9.06, 2.55, 10.89, 1.17, 1.17);
-          voxeles.escalera('p1', 'p2', 9.61, 2.55, 10.89, 11.33, 3.8, 10.89, 1.08, 7, true);
-          voxeles.descanso('p1', 'p2', 11.88, 3.8, 10.89, 1.17, 1.17);
+          // Una vuelta cuadrada conecta el Auditorio, el descanso junto al Lobby y el Piso 2.
+          var caracol = ${JSON.stringify(CARACOL_AUDITORIO_VOXELES)};
+          caracol.forEach(function (descanso, i) {
+            voxeles.descanso('p1', i === 0 ? 'p1' : 'p2', ...descanso, 1.17, 1.17);
+            if (i === 0) return;
+            var previo = caracol[i - 1];
+            var dx = Math.sign(descanso[0] - previo[0]) * 0.56;
+            var dz = Math.sign(descanso[2] - previo[2]) * 0.56;
+            voxeles.escalera('p1', i === 1 ? 'p1' : 'p2',
+              previo[0] + dx, previo[1], previo[2] + dz,
+              descanso[0] - dx, descanso[1], descanso[2] - dz,
+              1.08, i === 1 ? 5 : 7, true);
+          });
         } else {
           caja(gruposNivel.p1, -4.6, -0.12, 1.5, 15.8, 0.24, 20.0, matLosa);
           caja(gruposNivel.p1, 7.9, -0.12, -2.0, 9.2, 0.24, 13.0, matLosa);
@@ -471,7 +516,7 @@ export function generarHtmlRecorrido3D(
           voxeles.barandal(-9.55, 6.27, -9.55, 8.35);
           voxeles.barandal(-1.45, 0.65, -1.45, 8.35);
           voxeles.barandal(8.52, 10.36, 8.52, 13.58);
-          voxeles.barandal(8.52, 10.36, 11.23, 10.36);
+          voxeles.barandal(9.68, 10.36, 12.45, 10.36);
         } else {
           caja(gruposNivel.p2, 0.0, 3.68, 11.0, 25.0, 0.24, 5.2, matLosaP2);
           caja(gruposNivel.p2, -5.5, 4.35, 0.65, 8.2, 1.0, 0.12, matBarandal, false);
@@ -732,7 +777,7 @@ export function generarHtmlRecorrido3D(
 
         function limitarObjetivo() {
           camGoalTarget.x = THREE.MathUtils.clamp(camGoalTarget.x, -30, 30);
-          camGoalTarget.z = THREE.MathUtils.clamp(camGoalTarget.z, -32, 28);
+          camGoalTarget.z = THREE.MathUtils.clamp(camGoalTarget.z, -32, voxeles ? bordeSur : 28);
         }
 
         function desplazarCamara(dx, dy) {
@@ -803,7 +848,7 @@ export function generarHtmlRecorrido3D(
             var giro = Math.min(pellizco.distancia, pellizcoAnterior.distancia) > 19
               ? Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.8
               : 0;
-            orbitarCamara(-desplazamientoX, -desplazamientoY, -giro);
+            orbitarCamara(-desplazamientoX, desplazamientoY, -giro);
           } else {
             desplazarCamara(desplazamientoX, desplazamientoY);
           }
@@ -937,14 +982,24 @@ export function generarHtmlRecorrido3D(
 
         function vistaAereaNivel(nivel) {
           aplicarVisibilidadNivel(nivel);
+          var extraSur = voxeles ? accesoSur.desplazamiento : 0;
           if (nivel === 'pb') {
-            sincronizarCamaraDesdeVector(new THREE.Vector3(-18, 22, 24), new THREE.Vector3(-1, -2.5, 3));
+            sincronizarCamaraDesdeVector(
+              new THREE.Vector3(-18, 22 + extraSur * 0.5, 24 + extraSur * 1.1),
+              new THREE.Vector3(-1, -2.5, 3 + extraSur * 0.8)
+            );
           } else if (nivel === 'p1') {
-            sincronizarCamaraDesdeVector(new THREE.Vector3(-18, 30, 30), new THREE.Vector3(0, 0.5, 1));
+            sincronizarCamaraDesdeVector(
+              new THREE.Vector3(-18, 30 + extraSur * 0.45, 30 + extraSur * 1.1),
+              new THREE.Vector3(0, 0.5, 1 + extraSur * 0.7)
+            );
           } else if (nivel === 'p2') {
             sincronizarCamaraDesdeVector(new THREE.Vector3(-16, 28, 25), new THREE.Vector3(0, 4.8, 2.5));
           } else {
-            sincronizarCamaraDesdeVector(new THREE.Vector3(30, 29, 36), new THREE.Vector3(0, 1.0, 1.5));
+            sincronizarCamaraDesdeVector(
+              new THREE.Vector3(30, 29 + extraSur * 0.5, 36 + extraSur * 1.25),
+              new THREE.Vector3(0, 1, 1.5 + extraSur * 0.7)
+            );
           }
         }
 
