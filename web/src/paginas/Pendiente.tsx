@@ -1,5 +1,7 @@
 // Marcador para las secciones que construyen los siguientes sprints.
 // Cada uno indica qué funciones de la API ya están listas para usarse.
+import { EncabezadoPagina } from '../componentes/ui';
+
 export function Pendiente({
   titulo,
   sprint,
@@ -11,10 +13,10 @@ export function Pendiente({
 }) {
   return (
     <>
-      <header className="encabezado">
-        <h1>{titulo}</h1>
-        <p className="suave">Esta sección la construye el equipo del {sprint}.</p>
-      </header>
+      <EncabezadoPagina
+        titulo={titulo}
+        subtitulo={`Esta sección la construye el equipo del ${sprint}.`}
+      />
       <section className="tarjeta">
         <h2>Funciones listas en <code>api</code></h2>
         <ul className="lista-codigo">

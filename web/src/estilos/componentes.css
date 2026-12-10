@@ -1,0 +1,355 @@
+/* Componentes compartidos: tarjetas, botones, campos, avisos, insignias, tablas, tesela, esqueleto, vacío. Solo leen tokens. */
+
+/* ===== Tarjetas ===== */
+/* Plana por defecto: separación por superficie y línea */
+.tarjeta {
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-l);
+  padding: var(--e-ml);
+}
+/* Arcilla solo en lo que se toca como pieza (tarjeta de QR, KPI que es enlace). Nunca dentro de otra arcilla */
+.tarjeta-toque {
+  background: var(--superficie);
+  background-image: var(--degradado-tarjeta);
+  box-shadow: var(--arcilla-tarjeta);
+  transition: transform var(--d-rapida) var(--curva-entrada);
+}
+a.tarjeta-toque, button.tarjeta-toque { color: inherit; text-decoration: none; cursor: pointer; }
+a.tarjeta-toque:hover, button.tarjeta-toque:hover { transform: translateY(-2px); }
+a.tarjeta-toque:active, button.tarjeta-toque:active { transform: scale(0.98); box-shadow: var(--arcilla-hundido); }
+
+/* ===== Botones ===== */
+.boton, .boton-secundario, .boton-peligro, .boton-ar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-s);
+  min-height: var(--alto-boton);
+  padding: 0 var(--e-l);
+  border: 0;
+  border-radius: var(--r-pill);
+  font: var(--t-boton);
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    transform var(--d-presion) var(--curva-entrada),
+    background-color var(--d-rapida) var(--curva-entrada),
+    color var(--d-rapida) var(--curva-entrada);
+}
+.boton:active, .boton-secundario:active, .boton-peligro:active, .boton-ar:active { transform: scale(0.97); }
+.boton:disabled, .boton-secundario:disabled, .boton-peligro:disabled, .boton-ar:disabled,
+.boton[aria-disabled='true'], .boton-secundario[aria-disabled='true'] {
+  opacity: 0.45;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* Primario: arcilla índigo */
+.boton {
+  background-color: var(--indigo);
+  background-image: var(--degradado-boton);
+  color: var(--primario-texto);
+  box-shadow: var(--arcilla-boton);
+}
+.boton:hover:not(:disabled) { background-image: var(--degradado-boton-hover); }
+.boton:active:not(:disabled) { background-image: var(--degradado-boton-hundido); box-shadow: var(--arcilla-hundido); }
+.boton:disabled { cursor: progress; }
+
+/* Secundario: tonal */
+.boton-secundario {
+  background-color: var(--indigo-suave);
+  color: var(--indigo);
+  box-shadow: var(--arcilla-suave);
+}
+.boton-secundario:hover:not(:disabled) { background-color: color-mix(in srgb, var(--indigo) 10%, var(--indigo-suave)); }
+
+/* Peligro: texto error sobre error suave, sin arcilla */
+.boton-peligro { background-color: var(--error-suave); color: var(--error); }
+.boton-peligro:hover:not(:disabled) { background-color: color-mix(in srgb, var(--error) 12%, var(--error-suave)); }
+
+/* AR: turquesa solo para "Ver en AR" / "Ver en tu espacio". Texto oscuro (6.11:1) */
+.boton-ar {
+  background-color: var(--ar);
+  background-image: var(--degradado-ar);
+  color: var(--ar-tinta);
+  box-shadow: var(--arcilla-ar);
+}
+.boton-ar:hover:not(:disabled) { background-image: var(--degradado-ar-hover); }
+.boton-ar:active:not(:disabled) { box-shadow: var(--arcilla-hundido); }
+
+/* Texto: plano, para acciones de fila */
+.boton-texto {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e-xs);
+  min-height: var(--alto-boton-compacto);
+  padding: 0 var(--e-sm);
+  background: none;
+  border: 0;
+  border-radius: var(--r-pill);
+  color: var(--indigo);
+  font: var(--t-boton);
+  cursor: pointer;
+  transition:
+    background-color var(--d-rapida) var(--curva-entrada),
+    color var(--d-rapida) var(--curva-entrada);
+}
+.boton-texto:hover:not(:disabled) { background-color: var(--indigo-suave); }
+.boton-texto:disabled { opacity: 0.45; cursor: not-allowed; }
+.lugares-borrar { color: var(--error); }
+.lugares-borrar:hover:not(:disabled) { background-color: var(--error-suave); }
+
+/* Compacto (filas de tabla y acciones dentro de tarjetas) */
+.boton-compacto, .lugares-tabla .boton-secundario, .lugares-tabla .boton-peligro, .lugares-tabla .boton-ar,
+.medios-foto-acciones .boton-secundario, .medios-foto-acciones .boton-peligro {
+  min-height: var(--alto-boton-compacto);
+  padding: 0 var(--e-m);
+  font: var(--t-etiqueta);
+  font-weight: 700;
+}
+
+/* ===== Campos ===== */
+input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']),
+select,
+textarea {
+  font: var(--t-cuerpo);
+  color: var(--tinta);
+  background: var(--superficie);
+  border: 1.5px solid var(--linea-campo);
+  border-radius: var(--r-campo);
+  padding: 0 var(--e-m);
+  min-height: var(--alto-campo);
+  max-width: 100%;
+  transition: border-color var(--d-rapida) var(--curva-entrada);
+}
+textarea { padding: var(--e-sm) var(--e-m); line-height: 1.5; min-height: 0; resize: vertical; }
+select { padding-right: var(--e-s); cursor: pointer; }
+input:not([type='checkbox'], [type='radio'], [type='file'], [type='range'], [type='color']):focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid transparent; /* visible en modo de alto contraste */
+  border-color: var(--indigo);
+  box-shadow: 0 0 0 1px var(--indigo), 0 0 0 4px var(--anillo-foco);
+}
+:is(input, select, textarea):disabled { background: var(--superficie-suave); color: var(--tinta-suave); cursor: not-allowed; }
+:is(input, select, textarea)[aria-invalid='true'] { border-color: var(--error); }
+input[type='checkbox'], input[type='radio'] { width: 1.125rem; height: 1.125rem; margin: 0; cursor: pointer; flex-shrink: 0; }
+input[type='file'] { font: var(--t-cuerpo-chico); color: var(--tinta); }
+input[type='file']::file-selector-button {
+  margin-right: var(--e-sm);
+  min-height: var(--alto-boton-compacto);
+  padding: 0 var(--e-m);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: var(--indigo-suave);
+  color: var(--indigo);
+  font: var(--t-etiqueta);
+  font-weight: 700;
+  cursor: pointer;
+}
+input[type='file']:disabled::file-selector-button { cursor: not-allowed; opacity: 0.45; }
+input[type='search'] { appearance: none; }
+
+.formulario { display: flex; flex-direction: column; gap: var(--e-m); width: 100%; max-width: 400px; }
+.formulario label { display: flex; flex-direction: column; gap: var(--e-xs); font: var(--t-etiqueta); letter-spacing: 0.1px; }
+.formulario label input:not([type='checkbox'], [type='radio'], [type='file']),
+.formulario label select,
+.formulario label textarea { font: var(--t-cuerpo); letter-spacing: normal; }
+.formulario .check-imagen { flex-direction: row; align-items: center; gap: var(--e-s); }
+.ayuda { font: var(--t-cuerpo-chico); color: var(--tinta-suave); }
+
+/* ===== Avisos: fondo suave + ícono + texto (nunca solo color) ===== */
+.error, .exito, .aviso {
+  position: relative;
+  padding: var(--e-sm) var(--e-m) var(--e-sm) 2.75rem;
+  border-radius: var(--r-m);
+  font: var(--t-cuerpo-chico);
+  margin: 0;
+  animation: aparecer var(--d-rapida) var(--curva-entrada);
+}
+.error::before, .exito::before, .aviso::before {
+  content: '';
+  position: absolute;
+  left: var(--e-sm);
+  top: var(--e-sm);
+  width: 20px;
+  height: 20px;
+  background-color: currentColor;
+  -webkit-mask: var(--icono-alerta) center / contain no-repeat;
+  mask: var(--icono-alerta) center / contain no-repeat;
+}
+.error { color: var(--error); background: var(--error-suave); }
+.exito { color: var(--exito); background: var(--exito-suave); }
+.aviso { color: var(--aviso); background: var(--aviso-suave); }
+.exito::before, .aviso.aviso-exito::before { -webkit-mask-image: var(--icono-exito); mask-image: var(--icono-exito); }
+.aviso.aviso-info::before { -webkit-mask-image: var(--icono-info); mask-image: var(--icono-info); }
+.aviso.aviso-error { color: var(--error); background: var(--error-suave); }
+.aviso.aviso-exito { color: var(--exito); background: var(--exito-suave); }
+.aviso.aviso-info { color: var(--indigo); background: var(--indigo-suave); }
+.aviso { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-s) var(--e-m); }
+.aviso-texto { flex: 1 1 14rem; min-width: 0; }
+.aviso-accion { margin: calc(-1 * var(--e-xs)) 0; color: inherit; }
+.aviso-accion:hover:not(:disabled) { background-color: color-mix(in srgb, currentColor 12%, transparent); }
+@keyframes aparecer { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+
+/* ===== Insignias ===== */
+.insignia {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 var(--e-s);
+  border-radius: var(--r-pill);
+  font: var(--t-etiqueta-chica);
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+  background: var(--indigo-suave);
+  color: var(--indigo);
+}
+.insignia-exito, .insignia-publicado { background: var(--exito-suave); color: var(--exito); }
+.insignia-aviso, .insignia-borrador { background: var(--aviso-suave); color: var(--aviso); }
+.insignia-indigo { background: var(--indigo-suave); color: var(--indigo); }
+.insignia-guinda { background: var(--guinda-suave); color: var(--guinda); }
+.insignia-neutro { background: var(--superficie-suave); color: var(--tinta-suave); }
+.insignia-ar { background: var(--ar); color: var(--ar-tinta); }
+
+/* ===== Tablas planas ===== */
+.lugares-tabla, .tabla-usuarios {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font: var(--t-cuerpo-chico);
+  font-variant-numeric: tabular-nums;
+}
+.lugares-tabla th, .tabla-usuarios th {
+  padding: var(--e-s) var(--e-sm);
+  background: var(--superficie-suave);
+  color: var(--tinta-suave);
+  font: var(--t-etiqueta-chica);
+  letter-spacing: 0.3px;
+  white-space: nowrap;
+}
+.lugares-tabla th:first-child { border-top-left-radius: var(--r-s); border-bottom-left-radius: var(--r-s); }
+.lugares-tabla th:last-child { border-top-right-radius: var(--r-s); border-bottom-right-radius: var(--r-s); }
+.lugares-tabla td, .tabla-usuarios td {
+  height: var(--alto-fila);
+  padding: var(--e-s) var(--e-sm);
+  border-bottom: 1px solid var(--linea);
+  vertical-align: middle;
+}
+.lugares-tabla tbody tr:last-child td, .tabla-usuarios tbody tr:last-child td { border-bottom: 0; }
+.lugares-tabla tbody tr, .tabla-usuarios tbody tr { transition: background-color var(--d-presion) var(--curva-entrada); }
+.lugares-tabla tbody tr:hover, .tabla-usuarios tbody tr:hover { background-color: color-mix(in srgb, var(--indigo-suave) 45%, transparent); }
+.lugares-tabla .numero { text-align: right; }
+.lugares-tabla-contenedor { overflow-x: auto; }
+.tabla-contenedor {
+  overflow-x: auto;
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-l);
+}
+.tabla-usuarios th { border-radius: 0; }
+
+/* ===== Tesela (firma de la app): mosaico 2 x 2 con el color de categoría ===== */
+.tesela {
+  --tesela-lado: 14px;
+  display: inline-grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 2px;
+  width: var(--tesela-lado);
+  height: var(--tesela-lado);
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.tesela > i {
+  display: block;
+  background: var(--tesela-color, var(--indigo));
+  border-radius: calc((var(--tesela-lado) - 2px) * 0.15);
+}
+.tesela > i:nth-child(2), .tesela > i:nth-child(3) { opacity: 0.55; }
+
+/* ===== Esqueleto: bloques que laten con opacidad ===== */
+.esqueleto-grupo { display: flex; flex-direction: column; gap: var(--e-sm); }
+.esqueleto {
+  display: block;
+  height: 1rem;
+  border-radius: var(--r-s);
+  background: var(--esqueleto);
+  animation: pulso 900ms ease-in-out infinite alternate;
+}
+.esqueleto-fila { height: var(--alto-fila); border-radius: var(--r-m); }
+@keyframes pulso { from { opacity: 0.5; } to { opacity: 1; } }
+
+/* ===== Estado vacío ===== */
+.estado-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--e-sm);
+  padding: var(--e-xl) var(--e-m);
+  text-align: center;
+}
+.estado-vacio .tesela { --tesela-color: var(--linea-campo); }
+.estado-vacio h2 { margin: 0; }
+.estado-vacio p { max-width: 36rem; }
+
+/* ===== Carga ===== */
+.centrado { min-height: 60vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--e-sm); color: var(--tinta-suave); }
+.girador {
+  width: 32px; height: 32px; border-radius: 50%;
+  border: 3px solid var(--linea); border-top-color: var(--indigo);
+  animation: girar 0.8s linear infinite;
+}
+@keyframes girar { to { transform: rotate(360deg); } }
+
+/* ===== Cristal: solo donde flota sobre contenido vivo; alfa + borde + sombra, sin backdrop-filter ===== */
+.barra-acciones-fija {
+  position: sticky;
+  bottom: var(--e-m);
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e-sm);
+  padding: var(--e-sm) var(--e-m);
+  background: var(--cristal-claro);
+  border: 1px solid var(--cristal-claro-borde);
+  border-radius: var(--r-xl);
+  box-shadow: var(--cristal-claro-sombra);
+}
+
+/* ===== Diálogo (vista previa): superficie opaca con velo ===== */
+.vista-previa-lugar {
+  width: min(46rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: var(--e-m);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-xl);
+  background: var(--superficie);
+  color: var(--tinta);
+  box-shadow: var(--sombra-dialogo);
+  white-space: normal;
+}
+.vista-previa-lugar::backdrop { background: var(--velo); }
+
+/* ===== Clases usadas por páginas de más de un grupo (lugares, gestión, panel) ===== */
+/* Filtros en barra: Lugares y Códigos QR */
+.lugares-filtros { flex-direction: row; flex-wrap: wrap; align-items: flex-end; max-width: none; }
+.lugares-campo-ancho { flex: 1 1 240px; }
+/* Acciones al pie de formularios y avisos: Lugares, Eventos, medios */
+.acciones-evento { display: flex; flex-wrap: wrap; gap: var(--e-s); align-items: center; }
+/* Formulario ancho: Lugar y Evento */
+.formulario-evento { max-width: 620px; }
+.formulario-evento input[type='file'] { max-width: 100%; }
+.formulario-evento .check-imagen { display: flex; flex-direction: row; align-items: center; gap: var(--e-s); }
+/* Ficha del código QR: formulario de Lugar (y reutilizable en gestión de QR) */
+.qr-ficha { display: flex; gap: var(--e-l); align-items: center; flex-wrap: wrap; }
+.qr-ficha .qr-imagen { width: 120px; height: 120px; flex-shrink: 0; }
+.qr-ficha div { display: flex; flex-direction: column; gap: var(--e-s); align-items: flex-start; flex: 1 1 260px; }
+.qr-ficha h2 { margin: 0; }
+/* Lista de pasos de Pendiente */
+.lista-codigo { margin: 0 0 var(--e-m); padding-left: 1.1rem; display: flex; flex-direction: column; gap: var(--e-s); }
