@@ -5,7 +5,7 @@ import type { Lugar } from '@guia/compartido';
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { CodigoQR, descargarQRComoPNG } from '../componentes/CodigoQR';
-import { Cargando } from '../componentes/Guardias';
+import { Aviso, EncabezadoPagina, EstadoVacio, Esqueleto, Icono, Insignia } from '../componentes/ui';
 import { api } from '../lib/supabase';
 
 type Estado = 'todos' | 'publicados' | 'borradores';
@@ -30,8 +30,13 @@ export function CodigosQR() {
   const [tamano, setTamano] = useState<Tamano>('mediano');
   const [seleccion, setSeleccion] = useState<Set<string>>(new Set());
   const [descargando, setDescargando] = useState<string | null>(null);
+  // Solo presentación: el botón dice "Descargado" 2 s tras bajar el PNG.
+  const [descargado, setDescargado] = useState<string | null>(null);
+  const temporizador = useRef<number | undefined>(undefined);
 
   const primeraCarga = useRef(true);
+
+  useEffect(() => () => window.clearTimeout(temporizador.current), []);
 
   const cargar = useCallback(async () => {
     try {
@@ -101,6 +106,9 @@ export function CodigosQR() {
     setAviso(null);
     try {
       await descargarQRComoPNG(svg, lugar.nombre, lugar.codigo_qr);
+      setDescargado(lugar.id);
+      window.clearTimeout(temporizador.current);
+      temporizador.current = window.setTimeout(() => setDescargado(null), 2000);
     } catch (e) {
       setAviso(e instanceof Error ? e.message : 'No se pudo descargar la imagen.');
     } finally {
@@ -110,15 +118,14 @@ export function CodigosQR() {
 
   return (
     <>
-      <header className="encabezado no-imprimir">
-        <h1>Códigos QR</h1>
-        <p className="suave">
-          Imprime el código de cada lugar y pégalo en la entrada. Al escanearlo con la app se abre
-          el lugar y se cuenta una visita con origen QR.
-        </p>
-      </header>
+      <div className="no-imprimir">
+        <EncabezadoPagina
+          titulo="Códigos QR"
+          subtitulo="Imprime el código de cada lugar y pégalo en la entrada. Al escanearlo con la app se abre el lugar y se cuenta una visita con origen QR."
+        />
+      </div>
 
-      <section className="tarjeta no-imprimir">
+      <section className="qr-barra no-imprimir">
         <div className="formulario lugares-filtros" role="search">
           <label className="lugares-campo lugares-campo-ancho">
             <span className="suave">Buscar</span>
@@ -155,6 +162,7 @@ export function CodigosQR() {
             disabled={seleccionadosVisibles.length === 0}
             onClick={() => window.print()}
           >
+            <Icono nombre="imprimir" tam={18} />
             Imprimir {seleccionadosVisibles.length}{' '}
             {seleccionadosVisibles.length === 1 ? 'código' : 'códigos'}
           </button>
@@ -166,30 +174,47 @@ export function CodigosQR() {
           </button>
         </div>
         <p className="suave qr-nota">
-          Consejo: en el cuadro de impresión elige tamaño carta, escala 100 % y desactiva
-          “Encabezados y pies de página”.
+          <Icono nombre="info" tam={16} />
+          <span>
+            Consejo: en el cuadro de impresión elige tamaño carta, escala 100 % y desactiva
+            “Encabezados y pies de página”.
+          </span>
         </p>
       </section>
 
       {error && (
-        <p className="error no-imprimir" role="alert">
-          {error}
-        </p>
+        <div className="no-imprimir">
+          <Aviso tipo="error" accion={{ texto: 'Reintentar', alPulsar: () => void cargar() }}>
+            {error}
+          </Aviso>
+        </div>
       )}
       {aviso && (
-        <p className="error no-imprimir" role="alert">
-          {aviso}
-        </p>
+        <div className="no-imprimir">
+          <Aviso tipo="error">{aviso}</Aviso>
+        </div>
       )}
 
-      {!lugares && !error && <Cargando />}
+      {!lugares && !error && (
+        <div className="qr-rejilla no-imprimir" role="status" aria-busy="true">
+          <span className="solo-lector">Cargando…</span>
+          {Array.from({ length: 6 }, (_, i) => (
+            <Esqueleto key={i} className="qr-esqueleto" />
+          ))}
+        </div>
+      )}
 
       {lugares && visibles.length === 0 && (
-        <p className="suave no-imprimir">
-          {lugares.length === 0
-            ? 'Todavía no hay lugares. Crea uno en la sección Lugares.'
-            : 'No hay lugares que coincidan con los filtros.'}
-        </p>
+        <div className="no-imprimir">
+          <EstadoVacio
+            titulo={lugares.length === 0 ? 'Todavía no hay lugares' : 'Sin resultados'}
+            texto={
+              lugares.length === 0
+                ? 'Crea uno en la sección Lugares y su código QR aparecerá aquí.'
+                : 'No hay lugares que coincidan con los filtros.'
+            }
+          />
+        </div>
       )}
 
       {visibles.length > 0 && (
@@ -205,12 +230,12 @@ export function CodigosQR() {
               <li
                 key={lugar.id}
                 id={`qr-${lugar.id}`}
-                className={`tarjeta qr-tarjeta${marcado ? ' qr-seleccionada' : ''}`}
+                className={`tarjeta tarjeta-toque qr-tarjeta${marcado ? ' qr-seleccionada' : ''}`}
               >
                 <label className="qr-marcar no-imprimir">
                   <input type="checkbox" checked={marcado} onChange={() => alternar(lugar.id)} />
                   Imprimir
-                  {!lugar.publicado && <span className="insignia">Borrador</span>}
+                  {!lugar.publicado && <Insignia tono="aviso">Borrador</Insignia>}
                 </label>
                 <span className="qr-marca solo-imprimir">Guía del campus UPIIT</span>
                 <CodigoQR valor={lugar.codigo_qr} titulo={`Código QR de ${lugar.nombre}`} />
@@ -225,7 +250,14 @@ export function CodigosQR() {
                   disabled={descargando === lugar.id}
                   onClick={() => void descargar(lugar)}
                 >
-                  {descargando === lugar.id ? 'Preparando…' : 'Descargar PNG'}
+                  <Icono nombre={descargado === lugar.id ? 'check' : 'descargar'} tam={18} />
+                  <span aria-live="polite">
+                    {descargando === lugar.id
+                      ? 'Preparando…'
+                      : descargado === lugar.id
+                        ? 'Descargado'
+                        : 'Descargar PNG'}
+                  </span>
                 </button>
               </li>
             );

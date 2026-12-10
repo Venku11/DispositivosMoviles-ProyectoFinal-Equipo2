@@ -2,6 +2,8 @@
 // Cada cambio se guarda al instante: no depende del botón "Guardar lugar".
 import type { LugarDetalle, LugarFoto } from '@guia/compartido';
 import { useState, type ChangeEvent } from 'react';
+import { ImagenConRespaldo } from '../componentes/ImagenConRespaldo';
+import { Aviso, Insignia } from '../componentes/ui';
 import { api } from '../lib/supabase';
 
 // Un nombre distinto en cada subida evita que un archivo nuevo pise o borre a otro con el mismo nombre.
@@ -187,118 +189,135 @@ export function LugarMedios({
   }
 
   return (
-    <section className="tarjeta medios">
-      <h2>Fotos y modelo 3D</h2>
-      <p className="suave">
-        Los cambios de esta sección se guardan al instante; no hace falta pulsar &quot;Guardar
-        lugar&quot;.
-      </p>
-
-      {ocupado && (
-        <p className="suave" role="status">
-          {ocupado}
+    <section className="medios" aria-labelledby="medios-titulo">
+      <div className="medios-intro">
+        <h2 id="medios-titulo">Fotos y modelo 3D</h2>
+        <p className="suave">
+          Los cambios de esta sección se guardan al instante; no hace falta pulsar &quot;Guardar
+          lugar&quot;.
         </p>
-      )}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {aviso && !ocupado && !error && (
-        <p className="exito" role="status">
-          {aviso}
-        </p>
-      )}
+      </div>
 
-      <h3>Foto de portada</h3>
-      {lugar.foto_portada_url ? (
-        <img className="medios-portada" src={lugar.foto_portada_url} alt="Portada actual" />
-      ) : (
-        <p className="suave">Este lugar todavía no tiene portada.</p>
-      )}
-      <label className="medios-campo">
-        {lugar.foto_portada_url ? 'Cambiar la portada' : 'Subir la portada'}
-        <input type="file" accept="image/*" disabled={bloqueado} onChange={cambiarPortada} />
-      </label>
-      {lugar.foto_portada_url && (
-        <div className="acciones-evento">
-          <button type="button" className="boton-peligro" disabled={bloqueado} onClick={quitarPortada}>
-            Quitar portada
-          </button>
-        </div>
-      )}
+      {ocupado && <Aviso tipo="info">{ocupado}</Aviso>}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {aviso && !ocupado && !error && <Aviso tipo="exito">{aviso}</Aviso>}
 
-      <h3>Galería</h3>
-      {fotos.length === 0 ? (
-        <p className="suave">La galería está vacía.</p>
-      ) : (
-        <ul className="medios-galeria">
-          {fotos.map((foto) => (
-            <li key={foto.id}>
-              <img src={foto.url} alt="" />
-              <div className="medios-foto-acciones">
-                {foto.url === lugar.foto_portada_url ? (
-                  <span className="insignia">Portada</span>
-                ) : (
+      <section className="medios-bloque" aria-labelledby="medios-portada">
+        <h3 id="medios-portada">Foto de portada</h3>
+        {lugar.foto_portada_url ? (
+          <ImagenConRespaldo
+            className="medios-portada"
+            src={lugar.foto_portada_url}
+            alt="Portada actual"
+          />
+        ) : (
+          <p className="suave">Este lugar todavía no tiene portada.</p>
+        )}
+        <label className="medios-campo">
+          {lugar.foto_portada_url ? 'Cambiar la portada' : 'Subir la portada'}
+          <input type="file" accept="image/*" disabled={bloqueado} onChange={cambiarPortada} />
+        </label>
+        {lugar.foto_portada_url && (
+          <div className="acciones-evento">
+            <button
+              type="button"
+              className="boton-peligro boton-compacto"
+              disabled={bloqueado}
+              onClick={quitarPortada}
+            >
+              Quitar portada
+            </button>
+          </div>
+        )}
+      </section>
+
+      <section className="medios-bloque" aria-labelledby="medios-galeria">
+        <h3 id="medios-galeria">Galería</h3>
+        {fotos.length === 0 ? (
+          <p className="suave">La galería está vacía.</p>
+        ) : (
+          <ul className="medios-galeria">
+            {fotos.map((foto, indice) => (
+              <li key={foto.id}>
+                <ImagenConRespaldo src={foto.url} alt={`Foto ${indice + 1} de la galería`} />
+                <div className="medios-foto-acciones">
+                  {foto.url === lugar.foto_portada_url ? (
+                    <Insignia tono="indigo">Portada</Insignia>
+                  ) : (
+                    <button
+                      type="button"
+                      className="boton-texto"
+                      disabled={bloqueado}
+                      aria-label={`Usar de portada la foto ${indice + 1}`}
+                      onClick={() => usarComoPortada(foto)}
+                    >
+                      Usar de portada
+                    </button>
+                  )}
                   <button
                     type="button"
-                    className="boton-texto"
+                    className="boton-peligro boton-compacto"
                     disabled={bloqueado}
-                    onClick={() => usarComoPortada(foto)}
+                    aria-label={`Quitar la foto ${indice + 1}`}
+                    onClick={() => quitarFoto(foto)}
                   >
-                    Usar de portada
+                    Quitar
                   </button>
-                )}
-                <button
-                  type="button"
-                  className="boton-texto lugares-borrar"
-                  disabled={bloqueado}
-                  onClick={() => quitarFoto(foto)}
-                >
-                  Quitar
-                </button>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
-      <label className="medios-campo">
-        Agregar fotos a la galería
-        <input
-          type="file"
-          accept="image/*"
-          multiple
-          disabled={bloqueado}
-          onChange={agregarFotos}
-        />
-      </label>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label className="medios-campo">
+          Agregar fotos a la galería
+          <input
+            type="file"
+            accept="image/*"
+            multiple
+            disabled={bloqueado}
+            onChange={agregarFotos}
+          />
+        </label>
+      </section>
 
-      <h3>Modelo 3D (para la realidad aumentada)</h3>
-      {lugar.modelo_url ? (
-        <p>
-          Modelo actual:{' '}
-          <a href={lugar.modelo_url} target="_blank" rel="noreferrer">
-            {nombreArchivo(lugar.modelo_url)}
-          </a>
+      <section className="medios-bloque" aria-labelledby="medios-modelo">
+        <h3 id="medios-modelo">Modelo 3D (para la realidad aumentada)</h3>
+        {lugar.modelo_url ? (
+          <p>
+            Modelo actual:{' '}
+            <a href={lugar.modelo_url} target="_blank" rel="noreferrer">
+              {nombreArchivo(lugar.modelo_url)}
+            </a>
+          </p>
+        ) : (
+          <p className="suave">Este lugar todavía no tiene modelo 3D.</p>
+        )}
+        <label className="medios-campo">
+          {lugar.modelo_url ? 'Reemplazar el modelo (.glb)' : 'Subir el modelo (.glb)'}
+          <input
+            type="file"
+            accept=".glb,model/gltf-binary"
+            disabled={bloqueado}
+            onChange={subirModelo}
+          />
+        </label>
+        {lugar.modelo_url && (
+          <div className="acciones-evento">
+            <button
+              type="button"
+              className="boton-peligro boton-compacto"
+              disabled={bloqueado}
+              onClick={quitarModelo}
+            >
+              Quitar modelo
+            </button>
+          </div>
+        )}
+        <p className="suave">
+          La escala del modelo se ajusta en el formulario de arriba, en Avanzado &gt; &quot;Escala del modelo
+          3D&quot;.
         </p>
-      ) : (
-        <p className="suave">Este lugar todavía no tiene modelo 3D.</p>
-      )}
-      <label className="medios-campo">
-        {lugar.modelo_url ? 'Reemplazar el modelo (.glb)' : 'Subir el modelo (.glb)'}
-        <input type="file" accept=".glb,model/gltf-binary" disabled={bloqueado} onChange={subirModelo} />
-      </label>
-      {lugar.modelo_url && (
-        <div className="acciones-evento">
-          <button type="button" className="boton-peligro" disabled={bloqueado} onClick={quitarModelo}>
-            Quitar modelo
-          </button>
-        </div>
-      )}
-      <p className="suave">
-        La escala del modelo se ajusta en el formulario de arriba, en &quot;Escala del modelo
-        3D&quot;.
-      </p>
+      </section>
     </section>
   );
 }

@@ -2,6 +2,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { Cargando } from '../componentes/Guardias';
+import { Aviso, Teselado } from '../componentes/ui';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
 
@@ -33,15 +34,19 @@ export function Restablecer() {
 
   return (
     <div className="acceso">
-      <form className="tarjeta formulario" onSubmit={guardar} noValidate>
+      <form className="tarjeta formulario acceso-tarjeta" onSubmit={guardar} noValidate>
+        <div className="acceso-marca">
+          <Teselado tam={28} />
+          <span>Guía UPIIT</span>
+        </div>
         <h1>Nueva contraseña</h1>
         {!sesion ? (
-          <p className="error">
+          <Aviso tipo="error">
             El enlace expiró o ya se usó. Pide uno nuevo desde “Olvidé mi contraseña”.
-          </p>
+          </Aviso>
         ) : listo ? (
           <>
-            <p className="exito">Listo. Ya puedes entrar con tu nueva contraseña en la app o en el panel.</p>
+            <Aviso tipo="exito">Listo. Ya puedes entrar con tu nueva contraseña en la app o en el panel.</Aviso>
             <Link className="boton" to="/">Ir al panel</Link>
           </>
         ) : (
@@ -56,7 +61,7 @@ export function Restablecer() {
               <input type="password" autoComplete="new-password" value={confirmacion}
                 onChange={(e) => setConfirmacion(e.target.value)} />
             </label>
-            {error && <p className="error" role="alert">{error}</p>}
+            {error && <Aviso tipo="error">{error}</Aviso>}
             <button className="boton" disabled={enviando}>
               {enviando ? 'Guardando…' : 'Guardar contraseña'}
             </button>

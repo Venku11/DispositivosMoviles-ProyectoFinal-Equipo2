@@ -1,0 +1,168 @@
+/* Inicio, Estadísticas, pantallas de acceso y carga de sesión. Solo lee tokens (ningún valor suelto).
+   Material: plano en KPIs, tablas y fondos; arcilla solo en lo que se toca (botón primario, enlace
+   "Borradores" de Inicio, segmento activo); cristal solo en el tooltip de la gráfica. */
+
+/* ===== Acceso (Iniciar sesión, Restablecer, Sin acceso): tarjeta única sobre --fondo ===== */
+.acceso .acceso-tarjeta { padding: var(--e-xl); gap: var(--e-ml); }
+.acceso-marca {
+  display: flex;
+  align-items: center;
+  gap: var(--e-sm);
+  font: var(--t-subtitulo);
+  color: var(--tinta);
+}
+.acceso h1 { font: var(--t-titulo); letter-spacing: -0.2px; }
+.acceso .acceso-tarjeta > .suave { margin-top: calc(-1 * var(--e-sm)); }
+.acceso .boton, .acceso .boton-texto { width: 100%; }
+
+/* ===== Carga de sesión (Cargando): tesela de marca que late con opacidad ===== */
+.cargando-pulso { display: inline-flex; animation: pulso 900ms ease-in-out infinite alternate; }
+
+/* ===== Inicio ===== */
+.inicio-resumen {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) 1fr;
+  gap: var(--e-l);
+  align-items: center;
+}
+/* Borradores: única pieza que se toca, con arcilla; es enlace a Lugares */
+.inicio-principal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-xs);
+  padding: var(--e-l);
+  border-radius: var(--r-l);
+}
+.inicio-principal-valor { font: var(--t-titulo); letter-spacing: -0.2px; color: var(--indigo); font-variant-numeric: tabular-nums; }
+.inicio-principal-etiqueta { font: var(--t-etiqueta); color: var(--tinta); }
+.inicio-principal-accion {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e-xs);
+  margin-top: var(--e-s);
+  font: var(--t-etiqueta);
+  font-weight: 700;
+  color: var(--indigo);
+}
+/* Las demás cifras: planas y pequeñas */
+.inicio-planos { display: flex; flex-wrap: wrap; gap: var(--e-l) var(--e-xxl); }
+.indicador { display: flex; flex-direction: column; gap: var(--e-xs); min-width: 7rem; }
+.indicador-valor { font: var(--t-encabezado); color: var(--tinta); font-variant-numeric: tabular-nums; }
+.inicio-enlace { margin-left: calc(-1 * var(--e-sm)); }
+.inicio-esqueleto-principal { height: 8.5rem; border-radius: var(--r-l); }
+.inicio-esqueleto-plano { height: 3.5rem; width: 9rem; border-radius: var(--r-m); }
+@media (max-width: 640px) {
+  .inicio-resumen { grid-template-columns: 1fr; align-items: stretch; }
+  .inicio-esqueleto-plano { width: 100%; }
+}
+
+/* ===== Estadísticas ===== */
+.estad-actualizar { display: flex; align-items: center; gap: var(--e-sm); flex-wrap: wrap; }
+.estad-contenido { display: flex; flex-direction: column; gap: var(--e-ml); transition: opacity var(--d-normal) var(--curva-entrada); }
+.estad-recargando { opacity: 0.7; }
+
+/* KPIs planos, sin tarjeta: una franja entre dos líneas. El primero (visitas totales) es el punto de partida */
+.estad-indicadores {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--e-l) var(--e-xl);
+  padding: var(--e-ml) 0;
+  border-block: 1px solid var(--linea);
+}
+.estad-indicador-valor { font: var(--t-encabezado); color: var(--tinta); font-variant-numeric: tabular-nums; }
+.estad-kpi-principal .estad-indicador-valor { font: var(--t-titulo); letter-spacing: -0.2px; color: var(--indigo); }
+.estad-kpi-principal { padding-right: var(--e-xl); }
+
+.estad-subtitulo { margin: calc(-1 * var(--e-s)) 0 var(--e-m); font: var(--t-cuerpo-chico); }
+.estad-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--e-ml); }
+.estad-dos h2, .estad-titulo-con-accion h2 { margin-bottom: var(--e-sm); }
+
+/* Lista de medidores: nombre, barra y cifra alineados */
+.estad-medidores { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-sm); }
+.estad-medidores li { display: grid; grid-template-columns: minmax(7rem, 9rem) 1fr auto; align-items: center; gap: var(--e-sm); }
+.estad-medidor-nombre { font: var(--t-etiqueta); }
+.estad-medidor-pista { display: block; height: 8px; border-radius: var(--r-pill); background: var(--indigo-suave); overflow: hidden; min-width: 60px; }
+.estad-medidor-barra { display: block; height: 100%; border-radius: var(--r-pill); background: var(--indigo); }
+/* Realidad aumentada: turquesa legible sobre claro (nunca el --ar puro sobre blanco) */
+.estad-medidor-pista-ar { background: color-mix(in srgb, var(--ar-sobre-claro) 16%, var(--superficie)); }
+.estad-medidor-barra-ar { background: var(--ar-sobre-claro); }
+.estad-medidor-cifra { font-variant-numeric: tabular-nums; font-weight: 500; white-space: nowrap; text-align: right; }
+@media (max-width: 520px) {
+  .estad-medidores li { grid-template-columns: 1fr auto; }
+  .estad-medidor-pista { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Selector de periodo (segmento): activo = índigo con arcilla suave */
+.estad-periodo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--e-s); }
+.estad-periodo > .suave { margin-right: var(--e-xs); font: var(--t-etiqueta); }
+.estad-periodo-boton {
+  min-height: var(--alto-boton-compacto);
+  padding: 0 var(--e-m);
+  border: 1px solid var(--linea-campo);
+  border-radius: var(--r-pill);
+  background: var(--superficie);
+  color: var(--tinta);
+  font: var(--t-etiqueta);
+  cursor: pointer;
+  transition:
+    background-color var(--d-rapida) var(--curva-entrada),
+    color var(--d-rapida) var(--curva-entrada),
+    transform var(--d-presion) var(--curva-entrada);
+}
+.estad-periodo-boton:hover:not(.activo) { background: var(--indigo-suave); }
+.estad-periodo-boton:active { transform: scale(0.97); }
+.estad-periodo-boton.activo { background: var(--indigo); border-color: var(--indigo); color: var(--primario-texto); box-shadow: var(--arcilla-suave); }
+
+/* Gráfica de columnas: una serie, sin leyenda (el título la nombra) */
+.estad-grafica { position: relative; width: 100%; min-height: 240px; }
+.estad-grafica svg { display: block; overflow: visible; }
+.estad-rejilla { stroke: var(--linea); stroke-width: 1; shape-rendering: crispEdges; }
+.estad-base { stroke: var(--tinta-suave); stroke-width: 1; shape-rendering: crispEdges; }
+.estad-eje { fill: var(--tinta-suave); font: var(--t-etiqueta-chica); font-variant-numeric: tabular-nums; }
+.estad-valor { fill: var(--tinta); font: var(--t-etiqueta-chica); font-weight: 700; font-variant-numeric: tabular-nums; }
+/* Día máximo en índigo pleno y el resto al 70 %; el máximo además lleva su cifra escrita */
+.estad-columna { fill: var(--indigo); fill-opacity: 0.7; transition: fill-opacity var(--d-rapida) var(--curva-entrada); }
+.estad-columna.maxima, .estad-columna.activa { fill-opacity: 1; }
+/* Entrada de columnas: solo al montar el grupo (cambia de periodo), no en el refresco automático */
+.estad-columnas .estad-columna {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: estad-sube var(--d-lenta) var(--curva-entrada) both;
+}
+@keyframes estad-sube { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.estad-zona { fill: transparent; cursor: default; outline: none; }
+.estad-zona:focus-visible { fill: color-mix(in srgb, var(--indigo) 10%, transparent); stroke: var(--indigo); stroke-width: 2; }
+/* Estado vacío sobre el área de la gráfica (los ejes quedan de fondo) */
+.estad-grafica-vacia { position: absolute; inset: 20px 8px 28px 40px; display: grid; place-items: center; pointer-events: none; }
+.estad-grafica-vacia .estado-vacio { background: var(--superficie); border-radius: var(--r-m); padding: var(--e-m) var(--e-l); }
+/* Tooltip: flota sobre la gráfica, cristal claro (alfa + borde + sombra, sin desenfoque) */
+.estad-tooltip {
+  position: absolute; top: 0; z-index: 2; transform: translate(-50%, -8px);
+  display: flex; flex-direction: column; gap: var(--e-xxs); min-width: 150px;
+  background: var(--cristal-claro); border: 1px solid var(--cristal-claro-borde); border-radius: var(--r-m);
+  box-shadow: var(--cristal-claro-sombra); padding: var(--e-s) var(--e-sm); font: var(--t-cuerpo-chico); color: var(--tinta); pointer-events: none;
+}
+.estad-tooltip strong { font: var(--t-subtitulo); }
+.estad-tooltip .suave { font: var(--t-etiqueta-chica); }
+.estad-detalles { margin-top: var(--e-sm); }
+.estad-detalles summary { color: var(--indigo); font: var(--t-etiqueta); padding: var(--e-xs) 0; }
+.estad-detalles .lugares-tabla td { height: 2.5rem; }
+
+/* Tabla de lugares: categoría como texto secundario (la consulta no trae su color) */
+.estad-titulo-con-accion { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--e-m); flex-wrap: wrap; }
+.estad-tabla td strong { display: block; font-weight: 700; }
+.estad-celda-secundaria { display: block; color: var(--tinta-suave); font: var(--t-cuerpo-chico); }
+.estad-barra-celda { display: grid; grid-template-columns: minmax(80px, 1fr) 3.5rem; align-items: center; gap: var(--e-s); min-width: 160px; }
+@media (max-width: 640px) { .estad-ocultar-movil { display: none; } }
+
+/* Esqueleto de la carga inicial */
+.estad-esqueleto-kpis { height: 5rem; border-radius: var(--r-m); }
+.estad-esqueleto-tarjeta { height: 11rem; border-radius: var(--r-l); }
+.estad-esqueleto-grafica { height: 20rem; border-radius: var(--r-l); }
+
+/* Movimiento reducido: la tesela de carga y las columnas quedan quietas (base.css ya acorta el resto) */
+@media (prefers-reduced-motion: reduce) {
+  .cargando-pulso { animation: none; }
+  .estad-columnas .estad-columna { animation: none; }
+}
