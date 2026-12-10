@@ -28,6 +28,30 @@ const ESPACIO_BARRA = 110;
 // Mismo formato que exige la base de datos para nombre_usuario.
 const USUARIO_VALIDO = /^[a-z0-9_.]{3,30}$/;
 
+// El icono de perfil se guarda en perfiles.avatar_url con el formato "icono:<nombre>:<color>".
+// Si avatar_url es una URL normal, se muestra como foto; si está vacío, la inicial del nombre.
+const ICONOS = [
+  'account',
+  'school',
+  'rocket-launch',
+  'star',
+  'compass',
+  'book-open-variant',
+  'lightbulb',
+  'flask',
+] as const;
+type NombreIcono = (typeof ICONOS)[number];
+
+const COLORES_AVATAR = ['#742143', '#1E6FA8', '#1E7A46', '#B35C00', '#6A3FA0', '#37474F'] as const;
+
+function leerAvatarIcono(url: string | null | undefined): { icono: NombreIcono; color: string } | null {
+  if (!url || !url.startsWith('icono:')) return null;
+  const [, icono, color] = url.split(':');
+  if (!(ICONOS as readonly string[]).includes(icono)) return null;
+  if (!(COLORES_AVATAR as readonly string[]).includes(color)) return null;
+  return { icono: icono as NombreIcono, color };
+}
+
 const ORIGEN_TEXTO: Record<string, string> = {
   catalogo: 'Catálogo',
   qr: 'Código QR',
@@ -53,6 +77,9 @@ export default function Perfil() {
   const [usuarioNuevo, setUsuarioNuevo] = useState('');
   const [guardandoUsuario, setGuardandoUsuario] = useState(false);
   const [errorUsuario, setErrorUsuario] = useState<string | null>(null);
+  const [iconoElegido, setIconoElegido] = useState<NombreIcono | null>(null);
+  const [colorElegido, setColorElegido] = useState<string>(COLORES_AVATAR[0]);
+  const [avatarTocado, setAvatarTocado] = useState(false);
   const [favoritos, setFavoritos] = useState<Lugar[] | null>(null);
   const [historial, setHistorial] = useState<Visita[] | null>(null);
   const [eventos, setEventos] = useState<Evento[] | null>(null);
@@ -103,7 +130,11 @@ export default function Perfil() {
   }
 
   function empezarEdicion() {
+    const actual = leerAvatarIcono(perfil?.avatar_url);
     setUsuarioNuevo(perfil?.nombre_usuario ?? '');
+    setIconoElegido(actual?.icono ?? null);
+    setColorElegido(actual?.color ?? COLORES_AVATAR[0]);
+    setAvatarTocado(false);
     setErrorUsuario(null);
     setEditando(true);
   }
@@ -115,20 +146,28 @@ export default function Perfil() {
 
   async function guardarUsuario() {
     const nuevo = usuarioNuevo.trim().toLowerCase();
-    if (!USUARIO_VALIDO.test(nuevo)) {
-      setErrorUsuario(
-        'El nombre de usuario debe tener de 3 a 30 caracteres: letras minúsculas, números, punto o guion bajo.',
-      );
-      return;
+    const cambios: { nombre_usuario?: string; avatar_url?: string | null } = {};
+    if (nuevo !== perfil?.nombre_usuario) {
+      if (!USUARIO_VALIDO.test(nuevo)) {
+        setErrorUsuario(
+          'El nombre de usuario debe tener de 3 a 30 caracteres: letras minúsculas, números, punto o guion bajo.',
+        );
+        return;
+      }
+      cambios.nombre_usuario = nuevo;
     }
-    if (nuevo === perfil?.nombre_usuario) {
+    // Solo se toca avatar_url si la persona eligió algo: así no se borra una foto existente sin querer.
+    if (avatarTocado) {
+      cambios.avatar_url = iconoElegido ? `icono:${iconoElegido}:${colorElegido}` : null;
+    }
+    if (Object.keys(cambios).length === 0) {
       cancelarEdicion();
       return;
     }
     setGuardandoUsuario(true);
     setErrorUsuario(null);
     try {
-      await api.auth.actualizarPerfil({ nombre_usuario: nuevo });
+      await api.auth.actualizarPerfil(cambios);
       await recargarPerfil();
       setEditando(false);
     } catch (e) {
@@ -155,6 +194,7 @@ export default function Perfil() {
 
   const nombre = perfil?.nombre_completo || perfil?.nombre_usuario || '…';
   const inicial = nombre.trim().charAt(0).toUpperCase() || '?';
+  const avatarIcono = leerAvatarIcono(perfil?.avatar_url);
   const cargando = favoritos === null && historial === null && eventos === null && !error;
 
   return (
@@ -172,7 +212,11 @@ export default function Perfil() {
       }
     >
       <View style={s.tarjeta}>
-        {perfil?.avatar_url ? (
+        {avatarIcono ? (
+          <View style={[s.avatar, s.avatarInicial, { backgroundColor: avatarIcono.color }]}>
+            <MaterialCommunityIcons name={avatarIcono.icono} size={34} color={colores.primarioTexto} />
+          </View>
+        ) : perfil?.avatar_url && !perfil.avatar_url.startsWith('icono:') ? (
           <Image source={{ uri: perfil.avatar_url }} style={s.avatar} />
         ) : (
           <View style={[s.avatar, s.avatarInicial]}>
@@ -194,7 +238,7 @@ export default function Perfil() {
             onPress={empezarEdicion}
             style={s.botonEditar}
             accessibilityRole="button"
-            accessibilityLabel="Editar nombre de usuario"
+            accessibilityLabel="Editar perfil"
           >
             <MaterialCommunityIcons name="pencil" size={20} color={colores.primario} />
           </Pressable>
@@ -214,6 +258,59 @@ export default function Perfil() {
             onSubmitEditing={() => void guardarUsuario()}
           />
           <Text style={s.ayuda}>De 3 a 30 caracteres: minúsculas, números, punto o guion bajo.</Text>
+
+          <Text style={s.etiquetaEditor}>Icono de perfil</Text>
+          <View style={s.opciones}>
+            <Pressable
+              style={[s.opcion, iconoElegido === null && s.opcionActiva]}
+              onPress={() => {
+                setIconoElegido(null);
+                setAvatarTocado(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Usar la inicial de mi nombre"
+              accessibilityState={{ selected: iconoElegido === null }}
+            >
+              <Text style={s.opcionInicial}>{inicial}</Text>
+            </Pressable>
+            {ICONOS.map((icono) => (
+              <Pressable
+                key={icono}
+                style={[s.opcion, iconoElegido === icono && s.opcionActiva]}
+                onPress={() => {
+                  setIconoElegido(icono);
+                  setAvatarTocado(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={`Icono ${icono}`}
+                accessibilityState={{ selected: iconoElegido === icono }}
+              >
+                <MaterialCommunityIcons name={icono} size={26} color={colorElegido} />
+              </Pressable>
+            ))}
+          </View>
+
+          {iconoElegido !== null && (
+            <>
+              <Text style={s.etiquetaEditor}>Color</Text>
+              <View style={s.opciones}>
+                {COLORES_AVATAR.map((color) => (
+                  <Pressable
+                    key={color}
+                    style={[s.bolaColor, { backgroundColor: color }, colorElegido === color && s.bolaActiva]}
+                    onPress={() => {
+                      setColorElegido(color);
+                      setAvatarTocado(true);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Color ${color}`}
+                    accessibilityState={{ selected: colorElegido === color }}
+                  />
+                ))}
+              </View>
+            </>
+          )}
+
           <MensajeError mensaje={errorUsuario} />
           <Boton titulo="Guardar" onPress={() => void guardarUsuario()} cargando={guardandoUsuario} />
           <Boton titulo="Cancelar" variante="texto" onPress={cancelarEdicion} />
@@ -379,6 +476,22 @@ const s = StyleSheet.create({
     padding: espacio.m,
   },
   ayuda: { color: colores.textoSuave, fontSize: 13 },
+  etiquetaEditor: { fontSize: 14, fontWeight: '600', color: colores.texto, marginTop: espacio.xs },
+  opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
+  opcion: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.fondo,
+    borderWidth: 2,
+    borderColor: 'transparent',
+  },
+  opcionActiva: { borderColor: colores.primario },
+  opcionInicial: { fontSize: 20, fontWeight: '700', color: colores.textoSuave },
+  bolaColor: { width: 34, height: 34, borderRadius: 17, borderWidth: 3, borderColor: 'transparent' },
+  bolaActiva: { borderColor: colores.texto },
   cargando: { marginTop: espacio.m },
   seccion: { gap: espacio.s },
   seccionTitulo: { fontSize: 16, fontWeight: '700', color: colores.texto },
