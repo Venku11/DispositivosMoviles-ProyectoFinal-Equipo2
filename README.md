@@ -17,8 +17,8 @@ Los visitantes recorren los lugares del campus con su celular, un administrador 
 | Sprint | Contenido | Estado |
 |---|---|---|
 | 1 | Modelo de datos, backend y autenticación | **Listo** |
-| 2 | CRUD en el panel web y catálogo en la app | Pendiente |
-| 3 | QR, mapa y estadísticas | Pendiente |
+| 2 | CRUD en el panel web y catálogo en la app | **Listo** ([detalle](docs/sprint-2.md)) |
+| 3 | QR, mapa y estadísticas | **Listo** ([detalle](docs/sprint-3.md)) |
 | 4 | Módulo de realidad aumentada, pulido y presentación | Pendiente |
 
 **Fecha límite:** 10 de diciembre de 2026.
@@ -113,6 +113,8 @@ Si el responsable del backend ya corrió `npm run usuarios-demo`:
 | [docs/permisos.md](docs/permisos.md) | Qué puede hacer cada rol y cómo se garantiza |
 | [docs/api.md](docs/api.md) | Todas las funciones de `api` con ejemplos |
 | [docs/guia-equipos.md](docs/guia-equipos.md) | Qué recibe cada sprint, reglas de trabajo y Git |
+| [docs/sprint-2.md](docs/sprint-2.md) | CRUD del panel y catálogo de la app |
+| [docs/sprint-3.md](docs/sprint-3.md) | Escáner QR, mapa, impresión de códigos y estadísticas |
 
 ## Reglas del equipo (resumen)
 

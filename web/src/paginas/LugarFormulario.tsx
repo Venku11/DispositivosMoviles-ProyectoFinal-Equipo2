@@ -3,6 +3,7 @@
 import { puede, type Categoria, type LugarDetalle } from '@guia/compartido';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { CodigoQR } from '../componentes/CodigoQR';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
 import { LugarMedios } from './LugarMedios';
@@ -271,6 +272,22 @@ export function LugarFormulario() {
           </Link>
         </div>
       </form>
+
+      {lugar && (
+        <section className="tarjeta qr-ficha" aria-label="Código QR del lugar">
+          <CodigoQR valor={lugar.codigo_qr} tamano={120} titulo={`Código QR de ${lugar.nombre}`} />
+          <div>
+            <h2>Código QR</h2>
+            <p className="suave">
+              Contiene el texto <code>{lugar.codigo_qr}</code>. Al escanearlo con la app se abre este
+              lugar y se cuenta una visita con origen QR.
+            </p>
+            <Link className="boton-secundario" to={`/codigos-qr?lugar=${lugar.id}`}>
+              Imprimir o descargar
+            </Link>
+          </div>
+        </section>
+      )}
 
       {lugar && <LugarMedios lugar={lugar} alCambiar={recargarLugar} />}
     </>

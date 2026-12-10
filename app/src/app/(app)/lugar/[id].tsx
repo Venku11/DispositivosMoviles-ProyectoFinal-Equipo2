@@ -1,14 +1,16 @@
 // Detalle de un lugar: galería, datos, favorito y registro de la visita.
 // Lo abren el catálogo (origen 'catalogo'), el mapa ('mapa') y el escáner QR ('qr').
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { LugarDetalle } from '@guia/compartido';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { puede, type LugarDetalle } from '@guia/compartido';
+import * as Location from 'expo-location';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   FlatList,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -18,6 +20,7 @@ import {
 } from 'react-native';
 import { Boton, MensajeError } from '@/componentes/Formulario';
 import { colores, espacio, radio } from '@/componentes/tema';
+import { useSesion } from '@/contexto/Sesion';
 import { api } from '@/lib/supabase';
 
 const ORIGENES = ['catalogo', 'qr', 'mapa', 'ar'] as const;
@@ -36,18 +39,17 @@ function armarImagenes(lugar: LugarDetalle): string[] {
   return urls.filter((u, i) => urls.indexOf(u) === i);
 }
 
-// PENDIENTE de otros sprints: cuando existan sus pantallas, estas dos funciones
-// navegan hacia ellas (Sprint 4: ar/[id]; Sprint 3: la pestaña del mapa).
+// PENDIENTE del Sprint 4: cuando exista su pantalla (ar/[id]), esta función navega hacia ella.
 function abrirAR() {
   Alert.alert('Realidad aumentada', 'Esta función estará disponible pronto.');
-}
-function abrirMapa() {
-  Alert.alert('Mapa', 'Esta función estará disponible pronto.');
 }
 
 export default function DetalleLugar() {
   const { id, origen } = useLocalSearchParams<{ id: string; origen?: string }>();
   const { width } = useWindowDimensions();
+  const router = useRouter();
+  const { perfil } = useSesion();
+  const [fijandoUbicacion, setFijandoUbicacion] = useState(false);
 
   // undefined = cargando, null = el lugar no existe (o ya no se puede ver).
   const [lugar, setLugar] = useState<LugarDetalle | null | undefined>(undefined);
@@ -96,6 +98,61 @@ export default function DetalleLugar() {
       );
     } finally {
       setGuardandoFavorito(false);
+    }
+  }
+
+  // Regresa a las pestañas y abre el mapa con este lugar seleccionado.
+  // t cambia en cada toque para que el mapa reaccione aunque sea el mismo lugar.
+  function abrirMapa() {
+    router.dismissTo({ pathname: '/mapa', params: { lugar: id, t: String(Date.now()) } });
+  }
+
+  // Solo guías y admins (en el celular): guarda la posición GPS actual como coordenadas
+  // del lugar. Sirve para poner las coordenadas reales caminando por el campus.
+  async function fijarUbicacion() {
+    if (fijandoUbicacion) return;
+    setFijandoUbicacion(true);
+    try {
+      const permiso = await Location.requestForegroundPermissionsAsync();
+      if (!permiso.granted) {
+        Alert.alert('Ubicación desactivada', 'Permite el acceso a tu ubicación para usar esta opción.');
+        return;
+      }
+      const { coords } = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Highest,
+      });
+      const latitud = Number(coords.latitude.toFixed(6));
+      const longitud = Number(coords.longitude.toFixed(6));
+      const precision = coords.accuracy ? `±${Math.round(coords.accuracy)} m` : 'desconocida';
+      Alert.alert(
+        '¿Guardar esta ubicación?',
+        `Latitud ${latitud}\nLongitud ${longitud}\nPrecisión: ${precision}\n\n` +
+          'Párate frente a la entrada del lugar. Si la precisión es mayor a 15 m, espera unos segundos al aire libre y vuelve a intentarlo.',
+        [
+          { text: 'Cancelar', style: 'cancel' },
+          {
+            text: 'Guardar',
+            onPress: () => {
+              api.lugares
+                .actualizar(id, { latitud, longitud })
+                .then(() => {
+                  setLugar((actual) => (actual ? { ...actual, latitud, longitud } : actual));
+                  Alert.alert('Listo', 'Se guardaron las coordenadas del lugar.');
+                })
+                .catch((e: unknown) =>
+                  Alert.alert(
+                    'No se pudo guardar',
+                    e instanceof Error ? e.message : 'Intenta de nuevo.',
+                  ),
+                );
+            },
+          },
+        ],
+      );
+    } catch {
+      Alert.alert('Ubicación', 'No se pudo obtener tu ubicación. Revisa que el GPS esté encendido.');
+    } finally {
+      setFijandoUbicacion(false);
     }
   }
 
@@ -202,6 +259,21 @@ export default function DetalleLugar() {
               {lugar.modelo_url ? <Boton titulo="Ver en AR" onPress={abrirAR} /> : null}
               <Boton titulo="Ver en el mapa" variante="texto" onPress={abrirMapa} />
             </View>
+
+            {puede.editarContenido(perfil) && Platform.OS !== 'web' && (
+              <View style={s.herramientas}>
+                <Text style={s.herramientasTitulo}>Herramientas del equipo</Text>
+                <Text style={s.herramientasTexto}>
+                  Coordenadas actuales: {lugar.latitud}, {lugar.longitud}
+                </Text>
+                <Boton
+                  titulo="Usar mi ubicación para este lugar"
+                  variante="texto"
+                  cargando={fijandoUbicacion}
+                  onPress={() => void fijarUbicacion()}
+                />
+              </View>
+            )}
           </View>
         </ScrollView>
       )}
@@ -244,4 +316,15 @@ const s = StyleSheet.create({
   borrador: { color: colores.textoSuave, fontStyle: 'italic' },
   descripcion: { color: colores.texto, fontSize: 16, lineHeight: 24, marginTop: espacio.s },
   botones: { marginTop: espacio.m, gap: espacio.s, borderRadius: radio },
+  herramientas: {
+    marginTop: espacio.m,
+    padding: espacio.m,
+    gap: espacio.xs,
+    borderRadius: radio,
+    borderWidth: 1,
+    borderColor: colores.borde,
+    borderStyle: 'dashed',
+  },
+  herramientasTitulo: { fontWeight: '700', color: colores.texto },
+  herramientasTexto: { color: colores.textoSuave },
 });
