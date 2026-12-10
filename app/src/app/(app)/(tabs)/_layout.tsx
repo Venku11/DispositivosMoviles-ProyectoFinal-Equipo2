@@ -16,12 +16,12 @@ export default function PestanasLayout() {
       screenOptions={{
         animation: 'fade',
         sceneStyle: { backgroundColor: colores.fondo },
-        // Cabecera plana (Catálogo y Perfil): fondo de la pantalla, sin sombra, título a la izquierda.
+        // Cabecera plana (Catálogo y Perfil): fondo de la pantalla, sin sombra, título centrado.
         headerShown: true,
         headerStyle: { backgroundColor: colores.fondo },
         headerShadowVisible: false,
         headerTintColor: colores.texto,
-        headerTitleAlign: 'left',
+        headerTitleAlign: 'center',
         headerTitleStyle: {
           fontSize: tipografia.encabezado.fontSize,
           fontWeight: tipografia.encabezado.fontWeight,
