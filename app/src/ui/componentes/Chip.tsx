@@ -25,6 +25,8 @@ export type ChipProps = {
   sobreMapa?: boolean;
   // Deshabilitado: no responde y baja a opacidad 0.45 (como el resto de controles del kit).
   deshabilitado?: boolean;
+  compacto?: boolean;
+  accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -38,6 +40,8 @@ export function Chip({
   colorCategoria,
   sobreMapa = false,
   deshabilitado = false,
+  compacto = false,
+  accessibilityLabel,
   style,
 }: ChipProps) {
   // Capa activa: su opacidad sigue a `activo` con un fundido corto.
@@ -58,14 +62,14 @@ export function Chip({
     : { backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.borde };
 
   const contenido = (colorTexto: string) => (
-    <View style={estilos.contenido}>
+    <View style={[estilos.contenido, compacto && estilos.contenidoCompacto]}>
       {colorCategoria !== undefined ? (
         <Teselado color={colorCategoria} tamano={14} />
       ) : null}
       {icono ? <MaterialCommunityIcons name={icono} size={16} color={colorTexto} /> : null}
       <Text
         numberOfLines={1}
-        style={[tipografia.etiqueta, { color: colorTexto }]}
+        style={[compacto ? tipografia.etiquetaChica : tipografia.etiqueta, { color: colorTexto }]}
         maxFontSizeMultiplier={escalaFuenteMax.control}
       >
         {texto}
@@ -79,7 +83,7 @@ export function Chip({
       disabled={deshabilitado}
       hitSlop={HIT_SLOP}
       accessibilityRole="button"
-      accessibilityLabel={texto}
+      accessibilityLabel={accessibilityLabel ?? texto}
       accessibilityState={{ selected: activo, disabled: deshabilitado }}
       style={[
         { minHeight: alturas.chip, borderRadius: radios.pill },
@@ -89,7 +93,7 @@ export function Chip({
       estiloInterior={{ minHeight: alturas.chip, borderRadius: radios.pill }}
     >
       {/* Capa inactiva: define el tamaño del chip. */}
-      <View style={[estilos.capa, materialInactivo, { borderRadius: radios.pill }]}>
+      <View style={[estilos.capa, compacto && estilos.capaCompacta, materialInactivo, { borderRadius: radios.pill }]}>
         {contenido(colores.texto)}
       </View>
 
@@ -101,6 +105,7 @@ export function Chip({
         style={[
           StyleSheet.absoluteFill,
           estilos.capa,
+          compacto && estilos.capaCompacta,
           arcilla.suave,
           { backgroundColor: colores.primario, borderRadius: radios.pill, opacity: capaActiva },
         ]}
@@ -118,6 +123,8 @@ const estilos = StyleSheet.create({
     justifyContent: 'center',
   },
   deshabilitado: { opacity: 0.45 },
+  capaCompacta: { paddingHorizontal: espacio.sm },
+  contenidoCompacto: { gap: espacio.xs },
   contenido: {
     flexDirection: 'row',
     alignItems: 'center',

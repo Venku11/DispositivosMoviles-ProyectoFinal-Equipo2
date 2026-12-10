@@ -2,7 +2,7 @@
 // pestañas: cristal claro de radio 28, margen de 16 dp y anclado a `useEspacioDock()`.
 // Los hijos (botones) se reparten en fila; para repartir el ancho se les da `flex: 1`.
 import type { ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 
 import { useEspacioDock } from '../hooks/useEspacioDock';
 import { zIndex } from '../tokens/capas';
@@ -12,19 +12,21 @@ import { cristal } from '../tokens/sombras';
 export type BarraAccionesProps = {
   children?: ReactNode;
   style?: StyleProp<ViewStyle>;
+  onLayout?: (evento: LayoutChangeEvent) => void;
 };
 
 // Alto del dock con botones de 52 dp: sirve a las pantallas para reservar espacio
 // debajo del contenido (se suma a `useEspacioDock()`).
 export const ALTURA_BARRA_ACCIONES = alturas.control + espacio.s * 2;
 
-export function BarraAcciones({ children, style }: BarraAccionesProps) {
+export function BarraAcciones({ children, style, onLayout }: BarraAccionesProps) {
   const inferior = useEspacioDock();
 
   return (
     <View
       style={[cristal.claro, estilos.barra, { bottom: inferior }, style]}
       accessibilityRole="toolbar"
+      onLayout={onLayout}
     >
       {children}
     </View>

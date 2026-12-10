@@ -12,6 +12,8 @@ import {
   View,
 } from 'react-native';
 import { MensajeError } from '@/componentes/Formulario';
+import { esPantallaCompacta } from '@/componentes/tema';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Aparecer } from '@/ui/animaciones';
 import {
   BotonCorazon,
@@ -44,7 +46,11 @@ const ALTO_FOTO = 144;
 
 export default function Catalogo() {
   const router = useRouter();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
+  const compacta = esPantallaCompacta(width, height);
+  const anchoUtil = width - left - right;
+  const margen = compacta ? espacio.sm : MARGEN_PANTALLA;
   const { rellenoContenido } = useEspacioBarra();
   const [busqueda, setBusqueda] = useState('');
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
@@ -154,13 +160,14 @@ export default function Catalogo() {
 
   // Solo presentación: nombre y color de la categoría de cada tarjeta, y columnas.
   const categoriaPorId = useMemo(() => new Map(categorias.map((c) => [c.id, c])), [categorias]);
-  const columnas = width >= ANCHO_DOS_COLUMNAS ? 2 : 1;
+  const columnas = anchoUtil >= ANCHO_DOS_COLUMNAS ? 2 : 1;
   const anchoColumna =
-    columnas === 2 ? (width - MARGEN_PANTALLA * 2 - espacio.ml) / 2 : undefined;
+    columnas === 2 ? (anchoUtil - margen * 2 - espacio.ml) / 2 : undefined;
+  const margenLista = { paddingHorizontal: margen };
 
   return (
-    <Lienzo>
-      <CampoBusqueda valor={busqueda} onCambio={setBusqueda} style={s.buscador} />
+    <Lienzo style={{ paddingLeft: left, paddingRight: right }}>
+      <CampoBusqueda valor={busqueda} onCambio={setBusqueda} style={[s.buscador, { marginHorizontal: margen }]} />
 
       {/* Categorías horizontales: chips de 40 dp con 4 dp de margen para su zona táctil. */}
       <FlatList
@@ -169,10 +176,11 @@ export default function Catalogo() {
         keyExtractor={(c) => String(c.id)}
         showsHorizontalScrollIndicator={false}
         style={s.categorias}
-        contentContainerStyle={s.categoriasContenido}
+        contentContainerStyle={[s.categoriasContenido, margenLista]}
         ListHeaderComponent={
           <Chip
             texto="Todas"
+            compacto={compacta}
             activo={categoriaId === null}
             onPress={() => setCategoriaId(null)}
           />
@@ -180,6 +188,7 @@ export default function Catalogo() {
         renderItem={({ item }) => (
           <Chip
             texto={item.nombre}
+            compacto={compacta}
             colorCategoria={item.color ?? null}
             activo={categoriaId === item.id}
             onPress={() => setCategoriaId(categoriaId === item.id ? null : item.id)}
@@ -194,7 +203,7 @@ export default function Catalogo() {
           accessible
           accessibilityRole="progressbar"
           accessibilityLabel="Cargando lugares"
-          style={[s.lista, s.esqueletos]}
+          style={[s.lista, margenLista, s.esqueletos]}
         >
           {Array.from({ length: columnas === 2 ? 4 : 3 }, (_, i) => (
             <EsqueletoTarjeta key={i} style={{ width: anchoColumna ?? '100%' }} />
@@ -209,7 +218,7 @@ export default function Catalogo() {
           keyExtractor={(l) => l.id}
           numColumns={columnas}
           columnWrapperStyle={columnas === 2 ? s.columnas : undefined}
-          contentContainerStyle={[s.lista, { paddingBottom: rellenoContenido }]}
+          contentContainerStyle={[s.lista, margenLista, { paddingBottom: rellenoContenido }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
@@ -239,6 +248,7 @@ export default function Catalogo() {
             >
               <TarjetaLugar
                 lugar={item}
+                compacta={compacta}
                 categoria={item.categoria_id != null ? categoriaPorId.get(item.categoria_id) : undefined}
                 esFavorito={favoritos.has(item.id)}
                 onAbrir={() => abrirLugar(item.id)}
@@ -255,6 +265,7 @@ export default function Catalogo() {
 
 function TarjetaLugar({
   lugar,
+  compacta,
   categoria,
   esFavorito,
   onAbrir,
@@ -262,6 +273,7 @@ function TarjetaLugar({
   onAlternarFavorito,
 }: {
   lugar: Lugar;
+  compacta: boolean;
   categoria?: Categoria;
   esFavorito: boolean;
   onAbrir: () => void;
@@ -287,7 +299,7 @@ function TarjetaLugar({
         <ImagenConFondo
           uri={lugar.foto_portada_url}
           radio={radios.campo}
-          style={s.foto}
+          style={[s.foto, compacta && s.fotoCompacta]}
         />
 
         {lugar.modelo_url ? (
@@ -297,21 +309,21 @@ function TarjetaLugar({
         <BotonCorazon esFavorito={esFavorito} onPress={onAlternarFavorito} style={s.corazon} />
       </View>
 
-      <View style={s.tarjetaCuerpo}>
+      <View style={[s.tarjetaCuerpo, compacta && s.tarjetaCuerpoCompacto]}>
         <View style={s.tarjetaTextos}>
-          <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
+          <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={compacta ? undefined : 2}>
             {lugar.nombre}
           </Text>
           {categoria ? (
             <View style={s.lineaCategoria}>
               <Teselado tamano={14} color={categoria.color} />
-              <Text style={[tipografia.cuerpoChico, s.detalle, s.categoriaTexto]} numberOfLines={1}>
+              <Text style={[tipografia.cuerpoChico, s.detalle, s.categoriaTexto]} numberOfLines={compacta ? undefined : 1}>
                 {categoria.nombre}
               </Text>
             </View>
           ) : null}
           {ubicacion !== '' && (
-            <Text style={[tipografia.cuerpoChico, s.detalle]} numberOfLines={1}>
+            <Text style={[tipografia.cuerpoChico, s.detalle]} numberOfLines={compacta ? undefined : 1}>
               {ubicacion}
             </Text>
           )}
@@ -334,7 +346,6 @@ function TarjetaLugar({
 
 const s = StyleSheet.create({
   buscador: {
-    marginHorizontal: MARGEN_PANTALLA,
     marginTop: espacio.s,
   },
 
@@ -346,7 +357,6 @@ const s = StyleSheet.create({
   },
 
   categoriasContenido: {
-    paddingHorizontal: MARGEN_PANTALLA,
     paddingVertical: espacio.xs,
     gap: espacio.s,
     alignItems: 'center',
@@ -354,7 +364,6 @@ const s = StyleSheet.create({
 
   // Separación de 20 dp entre tarjetas: las sombras de arcilla necesitan aire.
   lista: {
-    paddingHorizontal: MARGEN_PANTALLA,
     paddingTop: espacio.s,
     gap: espacio.ml,
   },
@@ -377,6 +386,7 @@ const s = StyleSheet.create({
     width: '100%',
     height: ALTO_FOTO,
   },
+  fotoCompacta: { height: 112 },
 
   insigniaAR: {
     position: 'absolute',
@@ -401,8 +411,10 @@ const s = StyleSheet.create({
 
   tarjetaTextos: {
     flex: 1,
+    minWidth: 0,
     gap: espacio.s,
   },
+  tarjetaCuerpoCompacto: { paddingHorizontal: espacio.sm, gap: espacio.xs },
 
   nombre: {
     color: colores.texto,
