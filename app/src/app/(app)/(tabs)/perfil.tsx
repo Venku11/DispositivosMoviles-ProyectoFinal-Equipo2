@@ -1,8 +1,9 @@
 // Perfil: datos del usuario, favoritos, historial de visitas, próximos eventos y cerrar sesión.
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { NOMBRE_ROL, type Lugar } from '@guia/compartido';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSesion } from '@/contexto/Sesion';
 import { desactivarNotificaciones } from '@/lib/notificaciones';
 import { api } from '@/lib/supabase';
@@ -10,6 +11,8 @@ import { Aparecer } from '@/ui/animaciones';
 import {
   Avatar,
   Boton,
+  BotonIcono,
+  CampoTexto,
   EncabezadoSeccion,
   EsqueletoFila,
   EstadoError,
@@ -20,10 +23,37 @@ import {
   Tarjeta,
 } from '@/ui/componentes';
 import { useEspacioBarra } from '@/ui/hooks';
-import { colores, espacio, tipografia } from '@/ui/tokens';
+import { ALTURA_TACTIL, colores, espacio, tipografia } from '@/ui/tokens';
 
 type Visita = Awaited<ReturnType<typeof api.visitas.historial>>[number];
 type Evento = Awaited<ReturnType<typeof api.eventos.proximos>>[number];
+
+// Mismo formato que exige la base de datos para nombre_usuario.
+const USUARIO_VALIDO = /^[a-z0-9_.]{3,30}$/;
+
+// El icono de perfil se guarda en perfiles.avatar_url con el formato "icono:<nombre>:<color>".
+// Si avatar_url es una URL normal, se muestra como foto; si está vacío, la inicial del nombre.
+const ICONOS = [
+  'account',
+  'school',
+  'rocket-launch',
+  'star',
+  'compass',
+  'book-open-variant',
+  'lightbulb',
+  'flask',
+] as const;
+type IconoAvatar = (typeof ICONOS)[number];
+
+const COLORES_AVATAR = ['#742143', '#1E6FA8', '#1E7A46', '#B35C00', '#6A3FA0', '#37474F'] as const;
+
+function leerAvatarIcono(url: string | null | undefined): { icono: IconoAvatar; color: string } | null {
+  if (!url || !url.startsWith('icono:')) return null;
+  const [, icono, color] = url.split(':');
+  if (!(ICONOS as readonly string[]).includes(icono)) return null;
+  if (!(COLORES_AVATAR as readonly string[]).includes(color)) return null;
+  return { icono: icono as IconoAvatar, color };
+}
 
 const ORIGEN_TEXTO: Record<string, string> = {
   catalogo: 'Catálogo',
@@ -47,7 +77,14 @@ export default function Perfil() {
   const router = useRouter();
   // La barra de pestañas flota sobre la pantalla: se deja espacio al final para que no tape nada.
   const { rellenoContenido } = useEspacioBarra();
-  const { perfil } = useSesion();
+  const { perfil, recargarPerfil } = useSesion();
+  const [editando, setEditando] = useState(false);
+  const [usuarioNuevo, setUsuarioNuevo] = useState('');
+  const [guardandoUsuario, setGuardandoUsuario] = useState(false);
+  const [errorUsuario, setErrorUsuario] = useState<string | null>(null);
+  const [iconoElegido, setIconoElegido] = useState<IconoAvatar | null>(null);
+  const [colorElegido, setColorElegido] = useState<string>(COLORES_AVATAR[0]);
+  const [avatarTocado, setAvatarTocado] = useState(false);
   const [favoritos, setFavoritos] = useState<Lugar[] | null>(null);
   const [historial, setHistorial] = useState<Visita[] | null>(null);
   const [eventos, setEventos] = useState<Evento[] | null>(null);
@@ -97,6 +134,61 @@ export default function Perfil() {
     setSaliendo(false);
   }
 
+  function empezarEdicion() {
+    const actual = leerAvatarIcono(perfil?.avatar_url);
+    setUsuarioNuevo(perfil?.nombre_usuario ?? '');
+    setIconoElegido(actual?.icono ?? null);
+    setColorElegido(actual?.color ?? COLORES_AVATAR[0]);
+    setAvatarTocado(false);
+    setErrorUsuario(null);
+    setEditando(true);
+  }
+
+  function cancelarEdicion() {
+    setEditando(false);
+    setErrorUsuario(null);
+  }
+
+  async function guardarUsuario() {
+    const nuevo = usuarioNuevo.trim().toLowerCase();
+    const cambios: { nombre_usuario?: string; avatar_url?: string | null } = {};
+    if (nuevo !== perfil?.nombre_usuario) {
+      if (!USUARIO_VALIDO.test(nuevo)) {
+        setErrorUsuario(
+          'El nombre de usuario debe tener de 3 a 30 caracteres: letras minúsculas, números, punto o guion bajo.',
+        );
+        return;
+      }
+      cambios.nombre_usuario = nuevo;
+    }
+    // Solo se toca avatar_url si la persona eligió algo: así no se borra una foto existente sin querer.
+    if (avatarTocado) {
+      cambios.avatar_url = iconoElegido ? `icono:${iconoElegido}:${colorElegido}` : null;
+    }
+    if (Object.keys(cambios).length === 0) {
+      cancelarEdicion();
+      return;
+    }
+    setGuardandoUsuario(true);
+    setErrorUsuario(null);
+    try {
+      await api.auth.actualizarPerfil(cambios);
+      await recargarPerfil();
+      setEditando(false);
+    } catch (e) {
+      const codigo = (e as { codigo?: string }).codigo;
+      setErrorUsuario(
+        codigo === '23505'
+          ? 'Ese nombre de usuario ya está en uso. Prueba con otro.'
+          : e instanceof Error
+            ? e.message
+            : 'No se pudo guardar el cambio.',
+      );
+    } finally {
+      setGuardandoUsuario(false);
+    }
+  }
+
   function abrirLugar(id: string) {
     router.push({ pathname: '/lugar/[id]', params: { id, origen: 'catalogo' } });
   }
@@ -106,6 +198,10 @@ export default function Perfil() {
   }
 
   const nombre = perfil?.nombre_completo || perfil?.nombre_usuario || '…';
+  const inicial = nombre.trim().charAt(0).toUpperCase() || '?';
+  const avatarIcono = leerAvatarIcono(perfil?.avatar_url);
+  // Un avatar "icono:…" no es una foto: no se le pasa al Avatar como imagen.
+  const avatarFoto = perfil?.avatar_url?.startsWith('icono:') ? null : perfil?.avatar_url;
   const cargando = favoritos === null && historial === null && eventos === null && !error;
 
   return (
@@ -113,6 +209,7 @@ export default function Perfil() {
       <ScrollView
         style={s.pantalla}
         contentContainerStyle={[s.contenido, { paddingBottom: rellenoContenido }]}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refrescando}
@@ -125,7 +222,13 @@ export default function Perfil() {
       >
         <Aparecer indice={0}>
           <Tarjeta variante="clay" padding={espacio.m} style={s.tarjetaPerfil}>
-            <Avatar uri={perfil?.avatar_url} inicial={nombre} tamano={64} />
+            <Avatar
+              uri={avatarFoto}
+              inicial={nombre}
+              icono={avatarIcono?.icono}
+              colorFondo={avatarIcono?.color}
+              tamano={64}
+            />
             <View style={s.tarjetaTexto}>
               <Text style={[tipografia.encabezado, s.nombre]} numberOfLines={1}>
                 {nombre}
@@ -139,8 +242,88 @@ export default function Perfil() {
                 </View>
               )}
             </View>
+            {perfil && !editando && (
+              <BotonIcono icono="pencil" etiqueta="Editar perfil" onPress={empezarEdicion} />
+            )}
           </Tarjeta>
         </Aparecer>
+
+        {editando && (
+          <Tarjeta variante="clay" padding={espacio.m} style={s.editor}>
+            <CampoTexto
+              etiqueta="Nombre de usuario"
+              value={usuarioNuevo}
+              onChangeText={(texto) => setUsuarioNuevo(texto.toLowerCase())}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={30}
+              returnKeyType="done"
+              onSubmitEditing={() => void guardarUsuario()}
+              ayuda="De 3 a 30 caracteres: minúsculas, números, punto o guion bajo."
+              error={errorUsuario}
+            />
+
+            <Text style={[tipografia.etiqueta, s.etiquetaEditor]}>Icono de perfil</Text>
+            <View style={s.opciones}>
+              <Pressable
+                style={[s.opcion, iconoElegido === null && s.opcionActiva]}
+                onPress={() => {
+                  setIconoElegido(null);
+                  setAvatarTocado(true);
+                }}
+                accessibilityRole="button"
+                accessibilityLabel="Usar la inicial de mi nombre"
+                accessibilityState={{ selected: iconoElegido === null }}
+              >
+                <Text style={[tipografia.subtitulo, s.opcionInicial]}>{inicial}</Text>
+              </Pressable>
+              {ICONOS.map((icono) => (
+                <Pressable
+                  key={icono}
+                  style={[s.opcion, iconoElegido === icono && s.opcionActiva]}
+                  onPress={() => {
+                    setIconoElegido(icono);
+                    setAvatarTocado(true);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Icono ${icono}`}
+                  accessibilityState={{ selected: iconoElegido === icono }}
+                >
+                  <MaterialCommunityIcons name={icono} size={26} color={colorElegido} />
+                </Pressable>
+              ))}
+            </View>
+
+            {iconoElegido !== null && (
+              <>
+                <Text style={[tipografia.etiqueta, s.etiquetaEditor]}>Color</Text>
+                <View style={s.opciones}>
+                  {COLORES_AVATAR.map((color) => (
+                    <Pressable
+                      key={color}
+                      style={[s.bolaColor, { backgroundColor: color }, colorElegido === color && s.bolaActiva]}
+                      onPress={() => {
+                        setColorElegido(color);
+                        setAvatarTocado(true);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Color ${color}`}
+                      accessibilityState={{ selected: colorElegido === color }}
+                    />
+                  ))}
+                </View>
+              </>
+            )}
+
+            <Boton
+              titulo="Guardar"
+              anchoCompleto
+              onPress={() => void guardarUsuario()}
+              cargando={guardandoUsuario}
+            />
+            <Boton titulo="Cancelar" variante="texto" anchoCompleto onPress={cancelarEdicion} />
+          </Tarjeta>
+        )}
 
         {error && <EstadoError compacto mensaje={error} onReintentar={() => void refrescar()} />}
 
@@ -284,6 +467,31 @@ const s = StyleSheet.create({
   nombre: { color: colores.texto },
   filaRol: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: espacio.s },
   usuario: { flexShrink: 1, color: colores.textoSuave },
+  editor: { gap: espacio.s },
+  etiquetaEditor: { color: colores.texto, marginTop: espacio.xs },
+  opciones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
+  opcion: {
+    width: ALTURA_TACTIL,
+    height: ALTURA_TACTIL,
+    borderRadius: ALTURA_TACTIL / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.superficieSuave,
+    borderWidth: 2,
+    borderColor: colores.transparente,
+  },
+  opcionActiva: { borderColor: colores.primario },
+  opcionInicial: { color: colores.textoSuave },
+  // Bola de 36 dp centrada en una zona táctil de 48 dp (el margen completa la zona).
+  bolaColor: {
+    width: 36,
+    height: 36,
+    margin: (ALTURA_TACTIL - 36) / 2,
+    borderRadius: 18,
+    borderWidth: 3,
+    borderColor: colores.transparente,
+  },
+  bolaActiva: { borderColor: colores.texto },
   seccion: { gap: espacio.xs },
   // Sin sombra: el recorte hace que la onda de Android respete las esquinas redondeadas.
   grupo: { overflow: 'hidden' },

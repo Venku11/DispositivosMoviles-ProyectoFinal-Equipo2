@@ -1,25 +1,39 @@
 // Avatar circular de arcilla índigo con la inicial del nombre; con foto, la foto va
-// dentro del círculo. El envoltorio lleva la sombra y el interior recorta.
+// dentro del círculo; con `icono`, un ícono blanco sobre `colorFondo` (avatar elegido en el
+// perfil). El envoltorio lleva la sombra y el interior recorta.
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Image, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { colores } from '../tokens/colores';
 import { arcilla } from '../tokens/sombras';
 import { tipografia } from '../tokens/tipografia';
+import type { NombreIcono } from './tipos';
 
 export type AvatarProps = {
   uri?: string | null;
   inicial: string;
+  // Ícono en lugar de foto o inicial; `colorFondo` pinta el círculo (por omisión, la arcilla).
+  icono?: NombreIcono | null;
+  colorFondo?: string;
   tamano?: number;
   // Texto para lectores de pantalla (por ejemplo, el nombre). Sin él es decorativo.
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
 };
 
-export function Avatar({ uri, inicial, tamano = 56, accessibilityLabel, style }: AvatarProps) {
+export function Avatar({
+  uri,
+  inicial,
+  icono,
+  colorFondo,
+  tamano = 56,
+  accessibilityLabel,
+  style,
+}: AvatarProps) {
   const [fallo, setFallo] = useState(false);
   const letra = inicial.trim().charAt(0).toUpperCase() || '?';
-  const conFoto = Boolean(uri) && !fallo;
+  const conFoto = !icono && Boolean(uri) && !fallo;
 
   useEffect(() => {
     setFallo(false);
@@ -32,8 +46,20 @@ export function Avatar({ uri, inicial, tamano = 56, accessibilityLabel, style }:
       accessibilityLabel={accessibilityLabel}
       style={[arcilla.botonPrimario, { width: tamano, height: tamano, borderRadius: tamano / 2 }, style]}
     >
-      <View style={[estilos.interior, { borderRadius: tamano / 2 }]}>
-        {conFoto ? (
+      <View
+        style={[
+          estilos.interior,
+          { borderRadius: tamano / 2 },
+          colorFondo ? { backgroundColor: colorFondo } : null,
+        ]}
+      >
+        {icono ? (
+          <MaterialCommunityIcons
+            name={icono}
+            size={Math.round(tamano * 0.52)}
+            color={colores.primarioTexto}
+          />
+        ) : conFoto ? (
           <Image
             source={{ uri: uri as string }}
             style={StyleSheet.absoluteFill}

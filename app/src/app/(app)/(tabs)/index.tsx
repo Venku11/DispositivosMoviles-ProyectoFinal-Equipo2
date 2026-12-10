@@ -15,6 +15,7 @@ import {
 import { MensajeError } from '@/componentes/Formulario';
 import { Aparecer } from '@/ui/animaciones';
 import {
+  Boton,
   BotonCorazon,
   CampoBusqueda,
   Chip,
@@ -143,7 +144,11 @@ export default function Catalogo() {
   }
 
   function abrirLugar(id: string) {
-    router.push({ pathname: '/lugar/[id]', params: { id, origen: 'catalogo' } });
+    router.push({ pathname: '/(app)/lugar/[id]', params: { id, origen: 'catalogo', desde: 'catalogo' } });
+  }
+
+  function abrirAR(id: string) {
+    router.push({ pathname: '/(app)/ar/[id]', params: { id, origen: 'catalogo', desde: 'catalogo' } });
   }
 
   const hayFiltros = busqueda.trim() !== '' || categoriaId !== null;
@@ -238,6 +243,7 @@ export default function Catalogo() {
                 categoria={item.categoria_id != null ? categoriaPorId.get(item.categoria_id) : undefined}
                 esFavorito={favoritos.has(item.id)}
                 onAbrir={() => abrirLugar(item.id)}
+                onAbrirAR={() => abrirAR(item.id)}
                 onAlternarFavorito={() => void alternarFavorito(item.id)}
               />
             </Aparecer>
@@ -253,12 +259,14 @@ function TarjetaLugar({
   categoria,
   esFavorito,
   onAbrir,
+  onAbrirAR,
   onAlternarFavorito,
 }: {
   lugar: Lugar;
   categoria?: Categoria;
   esFavorito: boolean;
   onAbrir: () => void;
+  onAbrirAR: () => void;
   onAlternarFavorito: () => void;
 }) {
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
@@ -308,6 +316,15 @@ function TarjetaLugar({
           </Text>
         )}
         {!lugar.publicado && <Insignia variante="borrador" texto="Borrador" />}
+        {/* Botón propio dentro de la tarjeta: abre el visor AR sin pasar por la ficha. */}
+        <Boton
+          titulo="Ver en AR"
+          variante="ar"
+          compacto
+          onPress={onAbrirAR}
+          accessibilityLabel={`Ver ${lugar.nombre} en realidad aumentada`}
+          style={s.botonAR}
+        />
       </View>
     </Tarjeta>
   );
@@ -390,6 +407,10 @@ const s = StyleSheet.create({
 
   categoriaTexto: {
     flexShrink: 1,
+  },
+
+  botonAR: {
+    alignSelf: 'flex-start',
   },
 
   detalle: {

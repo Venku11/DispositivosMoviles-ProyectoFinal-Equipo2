@@ -4,6 +4,7 @@ import { puede, type Categoria, type LugarDetalle } from '@guia/compartido';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { CodigoQR } from '../componentes/CodigoQR';
+import { AccionesVistaPreviaLugar } from '../componentes/VistaPreviaLugar';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
 import { LugarMedios } from './LugarMedios';
@@ -180,6 +181,11 @@ export function LugarFormulario() {
             Como guía, los lugares que crees o edites quedan como borrador hasta que un
             administrador los revise y los publique.
           </p>
+        )}
+        {lugar && (
+          <div className="acciones-evento">
+            <AccionesVistaPreviaLugar id={lugar.id} />
+          </div>
         )}
       </header>
 

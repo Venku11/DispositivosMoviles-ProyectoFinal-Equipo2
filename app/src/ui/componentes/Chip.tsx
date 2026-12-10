@@ -23,6 +23,8 @@ export type ChipProps = {
   colorCategoria?: string | null;
   // Cristal claro para flotar sobre el mapa.
   sobreMapa?: boolean;
+  // Deshabilitado: no responde y baja a opacidad 0.45 (como el resto de controles del kit).
+  deshabilitado?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -35,6 +37,7 @@ export function Chip({
   icono,
   colorCategoria,
   sobreMapa = false,
+  deshabilitado = false,
   style,
 }: ChipProps) {
   // Capa activa: su opacidad sigue a `activo` con un fundido corto.
@@ -73,11 +76,16 @@ export function Chip({
   return (
     <Presionable
       onPress={onPress}
+      disabled={deshabilitado}
       hitSlop={HIT_SLOP}
       accessibilityRole="button"
       accessibilityLabel={texto}
-      accessibilityState={{ selected: activo }}
-      style={[{ minHeight: alturas.chip, borderRadius: radios.pill }, style]}
+      accessibilityState={{ selected: activo, disabled: deshabilitado }}
+      style={[
+        { minHeight: alturas.chip, borderRadius: radios.pill },
+        deshabilitado && estilos.deshabilitado,
+        style,
+      ]}
       estiloInterior={{ minHeight: alturas.chip, borderRadius: radios.pill }}
     >
       {/* Capa inactiva: define el tamaño del chip. */}
@@ -109,6 +117,7 @@ const estilos = StyleSheet.create({
     paddingHorizontal: 14,
     justifyContent: 'center',
   },
+  deshabilitado: { opacity: 0.45 },
   contenido: {
     flexDirection: 'row',
     alignItems: 'center',

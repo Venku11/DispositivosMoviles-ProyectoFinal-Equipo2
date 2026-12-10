@@ -187,6 +187,35 @@ code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-siz
 .boton-secundario, .boton-peligro { display: inline-block; border: 1px solid var(--borde); border-radius: var(--radio); padding: 0.55rem 0.8rem; background: var(--superficie); color: var(--texto); font: inherit; font-weight: 650; text-decoration: none; cursor: pointer; }
 .boton-peligro { color: var(--error); }
 .boton-secundario:disabled, .boton-peligro:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.vista-previa-lugar {
+  width: min(46rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  padding: 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--superficie);
+  color: var(--texto);
+  white-space: normal;
+}
+.vista-previa-lugar::backdrop { background: rgb(0 0 0 / 0.55); }
+.vista-previa-encabezado { display: flex; justify-content: space-between; align-items: start; gap: 1rem; }
+.vista-previa-encabezado h2 { margin: 0; }
+.vista-previa-visor {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: clamp(15rem, 53vh, 30rem);
+  margin-top: 1rem;
+  border: 0;
+  border-radius: var(--radio);
+  overflow: hidden;
+  background: var(--fondo);
+}
+.vista-previa-activar-ar { position: absolute; top: 0.75rem; right: 0.75rem; }
+.vista-previa-ficha { display: flex; align-items: start; gap: 1rem; margin-top: 0.75rem; }
+.vista-previa-ficha img { width: 6rem; height: 4.5rem; object-fit: cover; border-radius: var(--radio); }
+.vista-previa-ficha p { margin: 0 0 0.4rem; overflow-wrap: anywhere; }
 .formulario-evento { max-width: 620px; }
 .formulario-evento textarea, .formulario-evento select, .tabla-usuarios select { font: inherit; padding: 0.7rem 0.85rem; border: 1px solid var(--borde); border-radius: var(--radio); background: var(--fondo); color: var(--texto); }
 .formulario-evento input[type="file"] { max-width: 100%; }

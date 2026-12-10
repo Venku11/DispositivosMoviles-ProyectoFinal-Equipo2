@@ -13,7 +13,7 @@ No se cambió la base de datos, `compartido/` ni el panel web. La ficha viva no 
 | Lógica de la ficha viva | `app/src/componentes/useFichaViva.ts` | Hook que recibe las lecturas de la cámara, consulta el lugar, calcula dónde poner la ficha y maneja eventos, favoritos, visita y tiempo real |
 | Ficha y capa de AR | `app/src/componentes/FichaAR.tsx` | `FichaAR` es la tarjeta; `CapaAR` es la capa que se dibuja sobre la cámara (aviso temporal, marco sobre el QR y ficha). Solo dibuja: no tiene lógica |
 | Escanear | `app/src/app/(app)/(tabs)/escanear.tsx` | La cámara usa `useFichaViva` y `CapaAR`. Ya no abre el detalle sola al leer un QR. El código escrito a mano sigue funcionando como en el Sprint 3 |
-| Visor "Ver en AR" | `app/src/app/(app)/maqueta/[id].tsx` | Visor `<model-viewer>` en un WebView, con ficha flotante y botón "Ver en tu espacio" (Scene Viewer de Google, solo Android). Se abre desde el detalle del lugar y desde la ficha viva (ver "Visor Ver en AR") |
+| Visor "Ver en AR" | `app/src/app/(app)/ar/[id].tsx` | Visor `<model-viewer>` en un WebView, con respaldo 3D en Three.js y Scene Viewer de Google (solo Android). Se abre desde el catálogo, el mapa, el detalle del lugar, el recorrido 3D y la ficha viva (ver "Visor Ver en AR") |
 
 La ficha muestra:
 
@@ -34,7 +34,7 @@ Las líneas sin datos se omiten: nunca se muestra "null" ni un renglón vacío.
 4. Si se deja de apuntar al código, la ficha se desvanece.
 5. Un QR que no es de la guía (o de un lugar sin publicar, para un visitante) muestra el aviso temporal **"Este código no pertenece a la guía"** y la cámara sigue activa.
 6. **Ver detalle** abre `lugar/[id]` con `origen: 'ar'`.
-7. **Ver en AR** (solo si el lugar tiene modelo 3D) abre el visor `maqueta/[id]` (ver "Visor Ver en AR").
+7. **Ver en AR** (solo si el lugar tiene modelo 3D) abre el visor `ar/[id]` (ver "Visor Ver en AR").
 8. El campo para escribir el código a mano sigue debajo de la cámara y abre el detalle con origen `qr`, como en el Sprint 3.
 
 ## Cómo funciona por dentro
@@ -78,7 +78,7 @@ Ninguna pantalla llama a `supabase.from` directamente.
 
 ### Visor "Ver en AR"
 
-El primer enfoque del sprint era un visor 3D `<model-viewer>` como AR principal; se cambió por la ficha viva y el visor quedó como complemento. Vive en `app/src/app/(app)/maqueta/[id].tsx` (antes `ar/[id].tsx` del commit `55190c4`).
+El primer enfoque del sprint era un visor 3D `<model-viewer>` como AR principal; se cambió por la ficha viva y el visor quedó como complemento. Vive en `app/src/app/(app)/ar/[id].tsx`, la versión de la rama `sprint-4-ar` (al fusionarla se quitó el visor equivalente `maqueta/[id].tsx` de `refactor/sprint4`).
 
 **Cómo se abre.** Con el botón **Ver en AR** del detalle del lugar (`lugar/[id].tsx`, función `abrirAR()`) o de la ficha viva de Escanear (`verAR` de `useFichaViva.ts`, botón de `FichaAR.tsx`). En ambos sitios el botón aparece solo si el lugar tiene `modelo_url`.
 
@@ -173,9 +173,8 @@ El **anclaje y Scene Viewer solo se pueden validar en un Android real**: las coo
 | `app/src/componentes/useFichaViva.ts` | Nuevo. Lógica de la ficha viva y la constante `MODO_ANCLADO` |
 | `app/src/componentes/FichaAR.tsx` | Nuevo. Tarjeta `FichaAR` y capa `CapaAR` |
 | `app/src/app/(app)/(tabs)/escanear.tsx` | Cambiado (archivo del Sprint 3). La cámara usa la ficha viva en lugar de abrir el detalle sola; se quitó el código que ignoraba el último QR abierto; la guía "Apunta al código QR del lugar" se oculta mientras hay ficha. El código escrito a mano no cambió |
-| `app/src/app/(app)/maqueta/[id].tsx` | Visor "Ver en AR" (`<model-viewer>`, ficha flotante y "Ver en tu espacio"). Es el archivo `ar/[id].tsx` del commit `55190c4`, movido y completado |
-| `app/src/app/(app)/ar/[id].tsx` | Eliminado (se movió a `maqueta/[id].tsx`) |
-| `app/src/app/(app)/lugar/[id].tsx` | Cambiado respecto al Sprint 3: `abrirAR()` ahora abre `/maqueta/[id]` en lugar de mostrar "disponible pronto". El botón sigue apareciendo solo si el lugar tiene `modelo_url` |
+| `app/src/app/(app)/ar/[id].tsx` | Visor "Ver en AR" de la rama `sprint-4-ar` (`<model-viewer>`, respaldo 3D y Scene Viewer). Sustituye al visor `maqueta/[id].tsx`, que se eliminó al fusionar |
+| `app/src/app/(app)/lugar/[id].tsx` | Cambiado respecto al Sprint 3: `abrirAR()` ahora abre `/(app)/ar/[id]` en lugar de mostrar "disponible pronto", y `abrir3D()` abre el recorrido 3D. Los dos botones aparecen en todos los lugares |
 | `app/src/componentes/FichaAR.tsx`, `useFichaViva.ts` | Botón "Ver en AR" en la ficha viva (`verAR`), solo si el lugar tiene modelo |
 | `scripts/generar-modelos-3d.mjs` | Nuevo. Genera los siete modelos `.glb` |
 | `modelos-3d/` | Nuevo. Los siete `.glb` y su `README.md` |

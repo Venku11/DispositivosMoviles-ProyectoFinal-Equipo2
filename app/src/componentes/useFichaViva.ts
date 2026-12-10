@@ -515,7 +515,7 @@ export function useFichaViva(enFoco: boolean) {
 
   const verAR = useCallback(
     (id: string) => {
-      router.push({ pathname: '/maqueta/[id]', params: { id } });
+      router.push({ pathname: '/(app)/ar/[id]', params: { id, origen: 'ar', desde: 'escanear' } });
     },
     [router],
   );

@@ -33,6 +33,7 @@ import {
 } from '@/ui/componentes';
 import { useEspacioBarra } from '@/ui/hooks';
 import {
+  alturas,
   colores,
   curva,
   duracion,
@@ -98,6 +99,12 @@ export default function Mapa() {
     [lugares, categoriaId],
   );
   const seleccionado = visibles.find((l) => l.id === seleccionadoId) ?? null;
+  const lugaresConMarcador = visibles.filter(
+    (lugar) =>
+      Number.isFinite(lugar.latitud) && Math.abs(lugar.latitud) <= 90 &&
+      Number.isFinite(lugar.longitud) && Math.abs(lugar.longitud) <= 180,
+  );
+  const seleccionadoTieneMarcador = seleccionado !== null && lugaresConMarcador.includes(seleccionado);
 
   // Solo se muestran las categorías que tienen al menos un lugar.
   const categoriasConLugares = categorias.filter((c) =>
@@ -110,15 +117,15 @@ export default function Mapa() {
   }
 
   function abrirDetalle(id: string) {
-    router.push({ pathname: '/lugar/[id]', params: { id, origen: 'mapa' } });
+    router.push({ pathname: '/(app)/lugar/[id]', params: { id, origen: 'mapa', desde: 'mapa' } });
   }
 
   return (
     <View style={s.pantalla}>
       <MapaCampus
-        lugares={visibles}
+        lugares={lugaresConMarcador}
         colorDe={colorDe}
-        seleccionadoId={seleccionado?.id ?? null}
+        seleccionadoId={seleccionadoTieneMarcador ? seleccionado?.id ?? null : null}
         onSeleccionar={setSeleccionadoId}
       />
 
@@ -146,6 +153,16 @@ export default function Mapa() {
           />
         ))}
       </ScrollView>
+
+      {/* Recorrido 3D interactivo del campus: a la izquierda, a la altura de los botones del mapa. */}
+      <Boton
+        titulo="Vista 3D del Campus"
+        variante="ar"
+        compacto
+        onPress={() => router.push('/(app)/recorrido-3d')}
+        accessibilityLabel="Abrir la vista 3D del campus"
+        style={[s.boton3D, { top: top + espacio.sm + alturas.chip + espacio.sm }]}
+      />
 
       {lugares === null && !error && (
         <Cristal tono="claro" radio={radios.l} style={[s.aviso, { bottom: anclaSobreBarra }]}>
@@ -180,8 +197,15 @@ export default function Mapa() {
             lugar={seleccionado}
             categoria={nombreCategoria.get(seleccionado.categoria_id ?? -1) ?? null}
             color={colorDe(seleccionado)}
+            tieneMarcador={seleccionadoTieneMarcador}
             onCerrar={() => setSeleccionadoId(null)}
             onAbrir={() => abrirDetalle(seleccionado.id)}
+            onAbrirAR={() =>
+              router.push({
+                pathname: '/(app)/ar/[id]',
+                params: { id: seleccionado.id, origen: 'mapa', desde: 'mapa' },
+              })
+            }
           />
         </EntradaTarjeta>
       )}
@@ -237,14 +261,18 @@ function TarjetaLugar({
   lugar,
   categoria,
   color,
+  tieneMarcador,
   onCerrar,
   onAbrir,
+  onAbrirAR,
 }: {
   lugar: Lugar;
   categoria: string | null;
   color: string;
+  tieneMarcador: boolean;
   onCerrar: () => void;
   onAbrir: () => void;
+  onAbrirAR: () => void;
 }) {
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
 
@@ -281,15 +309,23 @@ function TarjetaLugar({
 
       <View style={s.acciones}>
         <Boton titulo="Ver detalle" variante="primario" compacto onPress={onAbrir} style={s.accion} />
-        <Boton
-          titulo="Cómo llegar"
-          variante="secundario"
-          icono="walk"
-          compacto
-          onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
-          style={s.accion}
-        />
+        <Boton titulo="Ver en AR" variante="ar" compacto onPress={onAbrirAR} style={s.accion} />
+        {tieneMarcador && (
+          <Boton
+            titulo="Cómo llegar"
+            variante="secundario"
+            icono="walk"
+            compacto
+            onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
+            style={s.accion}
+          />
+        )}
       </View>
+      {!tieneMarcador && (
+        <Text style={[tipografia.cuerpoChico, s.suave]}>
+          Este lugar aún no tiene coordenadas en el mapa.
+        </Text>
+      )}
     </Tarjeta>
   );
 }
@@ -336,6 +372,8 @@ const s = StyleSheet.create({
   nombre: { color: colores.texto },
   filaCategoria: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
   suave: { color: colores.textoSuave, flexShrink: 1 },
-  acciones: { flexDirection: 'row', gap: espacio.s },
-  accion: { flex: 1 },
+  acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
+  accion: { flexGrow: 1, flexBasis: 0, minWidth: 120 },
+  // `top` (debajo de los filtros, a la altura de los botones del mapa) se calcula en el render.
+  boton3D: { position: 'absolute', left: MARGEN_PANTALLA, zIndex: zIndex.controles },
 });
