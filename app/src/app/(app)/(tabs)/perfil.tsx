@@ -13,7 +13,7 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Boton, MensajeError } from '@/componentes/Formulario';
+import { Boton, Campo, MensajeError } from '@/componentes/Formulario';
 import { colores, espacio, radio } from '@/componentes/tema';
 import { useSesion } from '@/contexto/Sesion';
 import { desactivarNotificaciones } from '@/lib/notificaciones';
@@ -24,6 +24,9 @@ type Evento = Awaited<ReturnType<typeof api.eventos.proximos>>[number];
 
 // La barra de pestañas flota sobre la pantalla: se deja espacio al final para que no tape nada.
 const ESPACIO_BARRA = 110;
+
+// Mismo formato que exige la base de datos para nombre_usuario.
+const USUARIO_VALIDO = /^[a-z0-9_.]{3,30}$/;
 
 const ORIGEN_TEXTO: Record<string, string> = {
   catalogo: 'Catálogo',
@@ -45,7 +48,11 @@ function formatearFechaHora(iso: string): string {
 
 export default function Perfil() {
   const router = useRouter();
-  const { perfil } = useSesion();
+  const { perfil, recargarPerfil } = useSesion();
+  const [editando, setEditando] = useState(false);
+  const [usuarioNuevo, setUsuarioNuevo] = useState('');
+  const [guardandoUsuario, setGuardandoUsuario] = useState(false);
+  const [errorUsuario, setErrorUsuario] = useState<string | null>(null);
   const [favoritos, setFavoritos] = useState<Lugar[] | null>(null);
   const [historial, setHistorial] = useState<Visita[] | null>(null);
   const [eventos, setEventos] = useState<Evento[] | null>(null);
@@ -95,6 +102,49 @@ export default function Perfil() {
     setSaliendo(false);
   }
 
+  function empezarEdicion() {
+    setUsuarioNuevo(perfil?.nombre_usuario ?? '');
+    setErrorUsuario(null);
+    setEditando(true);
+  }
+
+  function cancelarEdicion() {
+    setEditando(false);
+    setErrorUsuario(null);
+  }
+
+  async function guardarUsuario() {
+    const nuevo = usuarioNuevo.trim().toLowerCase();
+    if (!USUARIO_VALIDO.test(nuevo)) {
+      setErrorUsuario(
+        'El nombre de usuario debe tener de 3 a 30 caracteres: letras minúsculas, números, punto o guion bajo.',
+      );
+      return;
+    }
+    if (nuevo === perfil?.nombre_usuario) {
+      cancelarEdicion();
+      return;
+    }
+    setGuardandoUsuario(true);
+    setErrorUsuario(null);
+    try {
+      await api.auth.actualizarPerfil({ nombre_usuario: nuevo });
+      await recargarPerfil();
+      setEditando(false);
+    } catch (e) {
+      const codigo = (e as { codigo?: string }).codigo;
+      setErrorUsuario(
+        codigo === '23505'
+          ? 'Ese nombre de usuario ya está en uso. Prueba con otro.'
+          : e instanceof Error
+            ? e.message
+            : 'No se pudo guardar el cambio.',
+      );
+    } finally {
+      setGuardandoUsuario(false);
+    }
+  }
+
   function abrirLugar(id: string) {
     router.push({ pathname: '/lugar/[id]', params: { id, origen: 'catalogo' } });
   }
@@ -111,6 +161,7 @@ export default function Perfil() {
     <ScrollView
       style={s.pantalla}
       contentContainerStyle={s.contenido}
+      keyboardShouldPersistTaps="handled"
       refreshControl={
         <RefreshControl
           refreshing={refrescando}
@@ -138,7 +189,36 @@ export default function Perfil() {
             </Text>
           )}
         </View>
+        {perfil && !editando && (
+          <Pressable
+            onPress={empezarEdicion}
+            style={s.botonEditar}
+            accessibilityRole="button"
+            accessibilityLabel="Editar nombre de usuario"
+          >
+            <MaterialCommunityIcons name="pencil" size={20} color={colores.primario} />
+          </Pressable>
+        )}
       </View>
+
+      {editando && (
+        <View style={s.editor}>
+          <Campo
+            etiqueta="Nombre de usuario"
+            value={usuarioNuevo}
+            onChangeText={(texto) => setUsuarioNuevo(texto.toLowerCase())}
+            autoCapitalize="none"
+            autoCorrect={false}
+            maxLength={30}
+            returnKeyType="done"
+            onSubmitEditing={() => void guardarUsuario()}
+          />
+          <Text style={s.ayuda}>De 3 a 30 caracteres: minúsculas, números, punto o guion bajo.</Text>
+          <MensajeError mensaje={errorUsuario} />
+          <Boton titulo="Guardar" onPress={() => void guardarUsuario()} cargando={guardandoUsuario} />
+          <Boton titulo="Cancelar" variante="texto" onPress={cancelarEdicion} />
+        </View>
+      )}
 
       {error && <MensajeError mensaje={error} />}
       {cargando && <ActivityIndicator color={colores.primario} style={s.cargando} />}
@@ -291,6 +371,14 @@ const s = StyleSheet.create({
   tarjetaTexto: { flex: 1, gap: espacio.xs },
   nombre: { fontSize: 20, fontWeight: '700', color: colores.texto },
   rol: { color: colores.textoSuave },
+  botonEditar: { padding: espacio.s },
+  editor: {
+    gap: espacio.s,
+    backgroundColor: colores.superficie,
+    borderRadius: radio,
+    padding: espacio.m,
+  },
+  ayuda: { color: colores.textoSuave, fontSize: 13 },
   cargando: { marginTop: espacio.m },
   seccion: { gap: espacio.s },
   seccionTitulo: { fontSize: 16, fontWeight: '700', color: colores.texto },
