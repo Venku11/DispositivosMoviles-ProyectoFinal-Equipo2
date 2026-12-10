@@ -39,11 +39,6 @@ function armarImagenes(lugar: LugarDetalle): string[] {
   return urls.filter((u, i) => urls.indexOf(u) === i);
 }
 
-// PENDIENTE del Sprint 4: cuando exista su pantalla (ar/[id]), esta función navega hacia ella.
-function abrirAR() {
-  Alert.alert('Realidad aumentada', 'Esta función estará disponible pronto.');
-}
-
 export default function DetalleLugar() {
   const { id, origen } = useLocalSearchParams<{ id: string; origen?: string }>();
   const { width } = useWindowDimensions();
@@ -99,6 +94,11 @@ export default function DetalleLugar() {
     } finally {
       setGuardandoFavorito(false);
     }
+  }
+
+  // Abre la pantalla de realidad aumentada de este lugar.
+  function abrirAR() {
+    router.push({ pathname: '/ar/[id]', params: { id } });
   }
 
   // Regresa a las pestañas y abre el mapa con este lugar seleccionado.

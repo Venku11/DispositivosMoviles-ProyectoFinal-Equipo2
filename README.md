@@ -10,7 +10,7 @@ Los visitantes recorren los lugares del campus con su celular, un administrador 
 | Panel web de administración | React + Vite | `web/` |
 | Backend compartido | Supabase: Auth, Postgres, Storage, Realtime y Edge Functions | `supabase/` |
 | Código común (tipos y API) | TypeScript | `compartido/` |
-| Realidad aumentada | La define el equipo del Sprint 4 | — |
+| Realidad aumentada | `<model-viewer>` en `react-native-webview` y Scene Viewer de Google (Android) | `app/` |
 
 ## Sprints
 
@@ -19,7 +19,7 @@ Los visitantes recorren los lugares del campus con su celular, un administrador 
 | 1 | Modelo de datos, backend y autenticación | **Listo** |
 | 2 | CRUD en el panel web y catálogo en la app | **Listo** ([detalle](docs/sprint-2.md)) |
 | 3 | QR, mapa y estadísticas | **Listo** ([detalle](docs/sprint-3.md)) |
-| 4 | Módulo de realidad aumentada, pulido y presentación | Pendiente |
+| 4 | Módulo de realidad aumentada, pulido y presentación | **AR lista** ([detalle](docs/sprint-4.md)); faltan modelos propios y APK |
 
 **Fecha límite:** 10 de diciembre de 2026.
 
@@ -115,6 +115,7 @@ Si el responsable del backend ya corrió `npm run usuarios-demo`:
 | [docs/guia-equipos.md](docs/guia-equipos.md) | Qué recibe cada sprint, reglas de trabajo y Git |
 | [docs/sprint-2.md](docs/sprint-2.md) | CRUD del panel y catálogo de la app |
 | [docs/sprint-3.md](docs/sprint-3.md) | Escáner QR, mapa, impresión de códigos y estadísticas |
+| [docs/sprint-4.md](docs/sprint-4.md) | Realidad aumentada: visor 3D, ficha flotante y Ver en tu espacio |
 
 ## Reglas del equipo (resumen)
 
