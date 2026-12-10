@@ -4,6 +4,7 @@
 import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
+import { ProveedorApariencia } from '@/contexto/Apariencia';
 import { ProveedorSesion, useSesion } from '@/contexto/Sesion';
 import { PulsoProvider } from '@/ui/animaciones';
 import { colores } from '@/ui/tokens';
@@ -17,7 +18,9 @@ export default function RootLayout() {
       <StatusBar style="dark" />
       {/* Un solo pulso para todos los esqueletos de la app. */}
       <PulsoProvider>
-        <Navegacion />
+        <ProveedorApariencia>
+          <Navegacion />
+        </ProveedorApariencia>
       </PulsoProvider>
     </ProveedorSesion>
   );

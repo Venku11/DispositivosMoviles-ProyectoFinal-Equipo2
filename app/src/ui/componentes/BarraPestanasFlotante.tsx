@@ -12,6 +12,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, Text, type LayoutChangeEvent } from 'react-native';
 
+import { useApariencia } from '../../contexto/Apariencia';
 import { useMovimientoReducido } from '../animaciones/useMovimientoReducido';
 import { useEspacioBarra } from '../hooks/useEspacioBarra';
 import { colores } from '../tokens/colores';
@@ -59,6 +60,7 @@ export function BarraPestanasFlotante({ state, descriptors, tono }: BarraPestana
   const { inferiorBarra } = useEspacioBarra();
   const router = useRouter();
   const reducido = useMovimientoReducido();
+  const { barraTransparente } = useApariencia();
 
   const [anchoBarra, setAnchoBarra] = useState(0);
   const posicion = useRef(new Animated.Value(state.index)).current;
@@ -111,6 +113,7 @@ export function BarraPestanasFlotante({ state, descriptors, tono }: BarraPestana
       accessibilityRole="tablist"
       style={[
         estilos.barra,
+        barraTransparente && (oscuro ? estilos.transparenteOscuro : estilos.transparenteClaro),
         { bottom: inferiorBarra, padding: RELLENO },
       ]}
     >
@@ -134,7 +137,9 @@ export function BarraPestanasFlotante({ state, descriptors, tono }: BarraPestana
           ? colores.textoSobreOscuro
           : oscuro
             ? colores.textoSuaveSobreOscuro
-            : colores.textoSuave;
+            : barraTransparente
+              ? colores.texto // sobre el cristal translúcido el gris suave se pierde
+              : colores.textoSuave;
 
         const presionar = () => {
           if (!seleccionada) {
@@ -175,6 +180,32 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'stretch',
     zIndex: zIndex.barra,
+  },
+  // Opción "cristal líquido" del Perfil. Sin desenfoque real (decisión de diseño del kit):
+  // el efecto sale de capas: poco relleno de color, brillo de luz arriba que se desvanece,
+  // borde casi blanco, luz interior en los bordes y una sombra suave de contacto.
+  transparenteClaro: {
+    backgroundColor: 'rgba(255, 255, 255, 0.22)',
+    backgroundImage:
+      'linear-gradient(180deg, rgba(255, 255, 255, 0.7) 0%, rgba(255, 255, 255, 0.14) 48%, rgba(255, 255, 255, 0.3) 100%)',
+    borderColor: 'rgba(255, 255, 255, 0.95)',
+    boxShadow: [
+      { offsetX: 0, offsetY: 10, blurRadius: 28, spreadDistance: -8, color: 'rgba(20, 26, 51, 0.25)' },
+      { offsetX: 0, offsetY: 2, blurRadius: 1, color: 'rgba(255, 255, 255, 1)', inset: true },
+      { offsetX: 0, offsetY: -8, blurRadius: 14, color: 'rgba(255, 255, 255, 0.45)', inset: true },
+      { offsetX: 0, offsetY: -1, blurRadius: 0, color: 'rgba(20, 26, 51, 0.1)', inset: true },
+    ],
+  },
+  transparenteOscuro: {
+    backgroundColor: 'rgba(20, 26, 51, 0.3)',
+    backgroundImage:
+      'linear-gradient(180deg, rgba(255, 255, 255, 0.28) 0%, rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0.1) 100%)',
+    borderColor: 'rgba(255, 255, 255, 0.45)',
+    boxShadow: [
+      { offsetX: 0, offsetY: 10, blurRadius: 28, spreadDistance: -8, color: 'rgba(5, 8, 25, 0.5)' },
+      { offsetX: 0, offsetY: 2, blurRadius: 1, color: 'rgba(255, 255, 255, 0.55)', inset: true },
+      { offsetX: 0, offsetY: -8, blurRadius: 14, color: 'rgba(255, 255, 255, 0.12)', inset: true },
+    ],
   },
   // Las posiciones absolutas se miden desde el borde interior del cristal: coinciden con
   // el área de las pestañas, que empieza tras el relleno.
