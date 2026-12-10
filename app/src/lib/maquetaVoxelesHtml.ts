@@ -41,8 +41,10 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
   }
 
   var materiales = {
-    muro: material('#E7DDD0'),
-    corte: material('#D7C8B4'),
+    muro: material('#AA8E79'),
+    corte: material('#8F7463'),
+    fachada: material('#627680'),
+    fachadaCorte: material('#526873'),
     marco: material('#567982'),
     ventana: material('#A8D2D8'),
     blanco: material('#F2F3EC'),
@@ -59,8 +61,12 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
     hojas: material('#92B266'),
     caja: material('#C79861'),
     limo: material('#B9B1A1'),
-    rampaPeatonal: material('#F1E3CA', texturas.loseta),
+    rampaPeatonal: material('#F6DFAF', texturas.loseta),
+    bordePeatonal: material('#475861'),
+    huellaPeatonal: material('#F5DBAA'),
     rampaVehicular: material('#8F9EA1', texturas.pavimento),
+    gradaClara: material('#D9BA94'),
+    gradaOscura: material('#B08C72'),
   };
   materiales.cubierta = new THREE.MeshStandardMaterial({
     color: '#9ACDCB', transparent: true, opacity: 0.36, depthWrite: false, roughness: 0.24,
@@ -140,9 +146,56 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
     return piso;
   }
 
-  function plataforma() {
-    losa(escena, 0, -3.34, 0, 62, 56, 0.55, 'pavimento', '#8E9B86', 0.25);
-    bloque(escena, materiales.basalto, null, 0, -3.99, 0, 62.5, 0.23, 56.5);
+  function plataforma(bordeSur) {
+    var bordeNorte = -28;
+    var centro = (bordeNorte + bordeSur) / 2;
+    var fondo = bordeSur - bordeNorte;
+    losa(escena, 0, -3.34, centro, 62, fondo, 0.55, 'pavimento', '#8E9B86', 0.25);
+    bloque(escena, materiales.basalto, null, 0, -3.99, centro, 62.5, 0.23, fondo + 0.5);
+  }
+
+  function fachadaPrincipal(puertas) {
+    var gruposPiso = grupos.p1;
+    var muroBase = -0.45;
+    var cima = 2.8;
+
+    function panel(orientacion, fijo, desde, hasta, base, altura, acabado, grupo) {
+      if (hasta <= desde) return;
+      var medio = (desde + hasta) / 2;
+      var horizontal = orientacion === 'x';
+      bloque(grupo, acabado, null, horizontal ? medio : fijo, base + altura / 2, horizontal ? fijo : medio,
+        horizontal ? hasta - desde : 0.22, altura, horizontal ? 0.22 : hasta - desde);
+    }
+
+    function muro(orientacion, fijo, desde, hasta) {
+      panel(orientacion, fijo, desde, hasta, muroBase, cima - muroBase, materiales.fachada, gruposPiso.altos);
+      panel(orientacion, fijo, desde, hasta, muroBase, 0.93, materiales.fachadaCorte, gruposPiso.cortes);
+    }
+
+    function frente(z, desde, hasta, accesos) {
+      var cursor = desde;
+      accesos.forEach(function (acceso) {
+        var izquierda = acceso.x - acceso.ancho / 2;
+        var derecha = acceso.x + acceso.ancho / 2;
+        muro('x', z, cursor, izquierda);
+        panel('x', z, izquierda, derecha, acceso.piso + 2.09, cima - acceso.piso - 2.09,
+          materiales.fachada, gruposPiso.altos);
+        panel('x', z, izquierda - 0.06, derecha + 0.06, acceso.piso + 2.01, 0.10,
+          materiales.huellaPeatonal, gruposPiso.altos);
+        cursor = derecha;
+      });
+      muro('x', z, cursor, hasta);
+    }
+
+    frente(puertas.banos.z, -12.5, 12.5, [puertas.aulas, puertas.banos]);
+    frente(puertas.lobby.z, -12.5, 6.68, [puertas.lobby]);
+    muro('z', -12.5, puertas.banos.z, puertas.lobby.z);
+    muro('z', 12.5, puertas.banos.z, 10.29);
+    // El volumen sureste contiene la galería interior y el caracol del Auditorio.
+    muro('x', 10.29, 12.5, 13.42);
+    muro('z', 13.42, 10.29, 14.8);
+    muro('x', 14.8, 6.68, 13.42);
+    muro('z', 6.68, puertas.lobby.z, 14.8);
   }
 
   function conectar(desde, hasta) {
@@ -195,8 +248,9 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
     }
 
     cinta(1, -1, 0, vehicular ? materiales.rampaVehicular : materiales.rampaPeatonal);
-    cinta(1, 0.9, 0.018, materiales.muro);
-    cinta(-0.9, -1, 0.018, materiales.muro);
+    var borde = vehicular ? materiales.muro : materiales.bordePeatonal;
+    cinta(1, 0.9, 0.018, borde);
+    cinta(-0.9, -1, 0.018, borde);
     if (vehicular) cinta(0.022, -0.022, 0.022, materiales.amarillo);
   }
 
@@ -204,7 +258,7 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
     bloque(conectar(desde, hasta), materiales.acero, null, x, y - 0.08, z, ancho, 0.16, fondo);
   }
 
-  function escalera(desde, hasta, x1, y1, z1, x2, y2, z2, ancho, pasos, pasamanos) {
+  function escalera(desde, hasta, x1, y1, z1, x2, y2, z2, ancho, pasos, pasamanos, accesoPeatonal) {
     var tramo = conectar(desde, hasta);
     var dx = (x2 - x1) / pasos;
     var dz = (z2 - z1) / pasos;
@@ -217,7 +271,7 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
       var y = y1 + subida * (i + 1);
       bloque(tramo, materiales.basalto, null, x, y - subida / 2, z,
         porX ? fondo : ancho, subida + 0.02, porX ? ancho : fondo);
-      bloque(tramo, materiales.acero, null, x, y + 0.015, z,
+      bloque(tramo, accesoPeatonal ? materiales.huellaPeatonal : materiales.acero, null, x, y + 0.015, z,
         porX ? fondo : ancho, 0.05, porX ? ancho : fondo);
     }
     if (pasamanos) {
@@ -312,7 +366,7 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
 
   function construirAgora(zona, g, suelo, grupo) {
     var radio = Math.min(g.w, g.d) * 0.5;
-    var materialPiso = material('#C9BDAA');
+    var materialPiso = material('#E5D5BF');
     // La media luna se abre hacia el este. Cada anillo es una grada continua.
     function sector(interior, exterior, y, altura, acabado) {
       var inicio = Math.PI / 2;
@@ -334,11 +388,11 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
       interactivos.push(grada);
     }
     sector(0, radio, suelo - 0.16, 0.16, materialPiso);
-    sector(0, 1.73, suelo, 0.12, materiales.madera);
+    sector(0, radio * 0.29, suelo, 0.12, materiales.madera);
     for (var fila = 0; fila < 4; fila++) {
       var interior = radio * 0.43 + fila * radio * 0.133;
       sector(interior, interior + radio * 0.13, suelo, 0.22 + fila * 0.22,
-        fila % 2 ? materiales.corte : materiales.muro);
+        fila % 2 ? materiales.gradaOscura : materiales.gradaClara);
     }
     bloque(grupo, materiales.acento, zona, g.x - 0.61, suelo + 0.65, g.z, 0.38, 1.06, 0.37);
     bloque(grupo, materiales.blanco, zona, g.x - 0.61, suelo + 1.21, g.z, 0.51, 0.08, 0.47);
@@ -624,6 +678,7 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
           pieza('corte', lado * g.w, 0.1, 0, 0.19, 0.20, g.d * 0.86);
         });
       } else if (tipo === 'acceso') {
+        if (zona.id === 'p1-entrada-patio-maniobras') return;
         var medio = Math.min(1.5, g.w * 0.34);
         var portal = g.d * (zona.id === 'p1-entrada-principal' ? 0.38 : -0.22);
         [-medio, medio].forEach(function (x) {
@@ -673,7 +728,8 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
   }
 
   return {
-    plataforma: plataforma, rampa: rampa, escalera: escalera, descanso: descanso,
+    plataforma: plataforma, fachadaPrincipal: fachadaPrincipal,
+    rampa: rampa, escalera: escalera, descanso: descanso,
     barandal: barandal, cupulaDomo: cupulaDomo, construirZona: construirZona, construirAnexo: construirAnexo,
     cambiarVista: cambiarVista, construirBloques: construirBloques,
   };

@@ -38,7 +38,37 @@ export const BLOQUES_AULAS: BloqueAulas[] = [
 
 export type LadoAcceso = 'norte' | 'sur' | 'oeste' | 'este';
 
-const HUELLA_CASETAS = { x: 9.9, z: 17.7, w: 4.4, d: 4.0 };
+const EJE_LOBBY_VOXELES = 5.47;
+const LINEA_DESCANSO_CARACOL = 13.71;
+const Z_ENTRADA_ANTERIOR = 19.65;
+const DISTANCIA_ANTERIOR_AL_LOBBY = Z_ENTRADA_ANTERIOR - 11.28;
+const Z_ENTRADA_SUR = LINEA_DESCANSO_CARACOL + 2 * DISTANCIA_ANTERIOR_AL_LOBBY;
+const DESPLAZAMIENTO_ACCESO_SUR = Z_ENTRADA_SUR - Z_ENTRADA_ANTERIOR;
+
+const HUELLA_CASETAS = { x: 9.9, z: 17.7 + DESPLAZAMIENTO_ACCESO_SUR, w: 4.4, d: 4.0 };
+
+const AGORA_BORDE_NORTE = 10.29;
+const AGORA_BORDE_SUR = HUELLA_CASETAS.z - 1.65;
+const AGORA_RADIO = (AGORA_BORDE_SUR - AGORA_BORDE_NORTE) / 2;
+const HUELLA_AGORA_VOXELES = {
+  x: 13.56 + AGORA_RADIO,
+  z: (AGORA_BORDE_NORTE + AGORA_BORDE_SUR) / 2,
+  w: AGORA_RADIO * 2,
+  d: AGORA_RADIO * 2,
+};
+
+export const ACCESO_SUR_VOXELES = {
+  entrada: [6.03, -.27, Z_ENTRADA_SUR] as PuntoRuta,
+  desplazamiento: DESPLAZAMIENTO_ACCESO_SUR,
+  casetaZ: HUELLA_CASETAS.z,
+  explanadaZ: HUELLA_CASETAS.z - 2.9,
+};
+
+export const PUERTAS_EDIFICIO_VOXELES = {
+  lobby: { x: EJE_LOBBY_VOXELES, z: LINEA_DESCANSO_CARACOL, ancho: 1.94, piso: 0.05 },
+  aulas: { x: -11.45, z: -8.84, ancho: 1.76, piso: -0.46 },
+  banos: { x: 5.48, z: -8.84, ancho: 1.68, piso: -0.18 },
+};
 
 // Anexos dibujados en el plano sin registro independiente en el catálogo de la maqueta.
 export const ANEXOS_VOXELES: {
@@ -220,7 +250,9 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Acceso peatonal principal en la explanada sur con rampa en zigzag hacia el Lobby del edificio.',
     aliases: ['entrada principal', 'entrada', 'acceso principal'],
     geometria: { x: -2.8, y: 0.25, z: 16.5, w: 13.0, h: 0.45, d: 6.2, color: '#8C3156', forma: 'rampa' },
-    geometriaVoxeles: { x: -4.7, y: -0.43, z: 16.05, w: 12.8, h: 0.32, d: 9.6 },
+    geometriaVoxeles: {
+      x: ACCESO_SUR_VOXELES.entrada[0], y: -.43, z: Z_ENTRADA_SUR - 3.3 * .38, w: 4.55, h: .32, d: 3.3,
+    },
     camara: { pos: [-8, 10, 29], target: [-2.8, 0.5, 15.0] },
     camaraInterior: { pos: [-2.8, 1.8, 21.5], target: [-2.8, 1.0, 11.5] },
   },
@@ -237,7 +269,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Vestíbulo principal de recepción y circulaciones, conectado directamente con la Entrada principal, el Auditorio y el Domo.',
     aliases: ['lobby', 'vestibulo', 'vestibulo principal'],
     geometria: { x: -5.2, y: 1.35, z: 9.1, w: 13.6, h: 2.6, d: 4.4, color: '#9D4468' },
-    geometriaVoxeles: { x: -3.0, z: 9.5, w: 19, d: 3.6 },
+    geometriaVoxeles: { x: -3.0, z: (7.7 + LINEA_DESCANSO_CARACOL) / 2, w: 19, d: LINEA_DESCANSO_CARACOL - 7.7 },
     camara: { pos: [-12, 11, 20], target: [-5.2, 1.2, 9.1] },
     camaraInterior: { pos: [-5.2, 1.7, 13.0], target: [-5.2, 1.3, 6.0] },
   },
@@ -376,9 +408,10 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
     categoria: 'cultura',
     esPrincipal: true,
     descripcionReferencia:
-      'Foro al aire libre con gradas semicirculares ubicado en la explanada sureste del campus.',
+      'Foro al aire libre con gradas semicirculares que se extiende desde el costado del caracol hasta la zona de vigilancia.',
     aliases: ['agora', 'foro agora'],
     geometria: { x: 17.5, y: 0.65, z: 14.5, w: 8.8, h: 1.4, d: 8.8, color: '#2D7D5E', forma: 'agora' },
+    geometriaVoxeles: HUELLA_AGORA_VOXELES,
     camara: { pos: [27, 11, 24], target: [17.5, 0.5, 14.5] },
     camaraInterior: { pos: [13.2, 2.2, 17.5], target: [18.5, 0.4, 13.8] },
   },
@@ -411,6 +444,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Acceso norte/poniente para vehículos de servicio y entrada al ala de aulas y patio de maniobras.',
     aliases: ['entrada patio de maniobras', 'acceso patio maniobras', 'acceso patio de maniobras'],
     geometria: { x: -20.5, y: -0.4, z: -16.8, w: 4.5, h: 1.1, d: 4.6, color: '#5B4B6B', forma: 'rampa' },
+    geometriaVoxeles: { x: PUERTAS_EDIFICIO_VOXELES.aulas.x, y: -.55, z: -9.95, w: 1.56, h: .12, d: .95 },
     camara: { pos: [-28, 9, -23], target: [-20.5, -0.3, -16.8] },
     camaraInterior: { pos: [-23.5, 1.5, -16.8], target: [-15.0, -0.3, -15.0] },
   },
@@ -857,6 +891,49 @@ export function resolverDatosTarjetaZona(
 }
 
 export type PuntoRuta = [x: number, y: number, z: number];
+
+export const RAMPA_LOBBY_VOXELES: PuntoRuta[] = [
+  [EJE_LOBBY_VOXELES - 2.75, -.26, 18.55], [EJE_LOBBY_VOXELES - 2.75, -.26, 18.0],
+  [EJE_LOBBY_VOXELES + 1.7, -.16, 18.0], [EJE_LOBBY_VOXELES + 1.7, -.16, 16.52],
+  [EJE_LOBBY_VOXELES - 2.75, -.06, 16.52], [EJE_LOBBY_VOXELES - 2.75, -.06, 15.04],
+  [EJE_LOBBY_VOXELES, .05, 15.04], [EJE_LOBBY_VOXELES, .05, LINEA_DESCANSO_CARACOL],
+];
+
+export const ESCALERA_LOBBY_VOXELES: { pie: PuntoRuta; cabecera: PuntoRuta } = {
+  pie: [9.55, -.27, 15.44],
+  cabecera: [8.15, .05, 15.44],
+};
+
+const DESVIO_PEATONAL: PuntoRuta = [
+  ACCESO_SUR_VOXELES.entrada[0], -.27, ACCESO_SUR_VOXELES.explanadaZ,
+];
+
+export const SENDAS_LOBBY_VOXELES: { comun: PuntoRuta[]; rampa: PuntoRuta[]; escalera: PuntoRuta[] } = {
+  comun: [ACCESO_SUR_VOXELES.entrada, DESVIO_PEATONAL],
+  rampa: [DESVIO_PEATONAL, [2.72, -.27, 20.12], RAMPA_LOBBY_VOXELES[0]],
+  escalera: [
+    DESVIO_PEATONAL, [9.95, -.27, ACCESO_SUR_VOXELES.explanadaZ],
+    [9.95, -.27, ESCALERA_LOBBY_VOXELES.pie[2]], ESCALERA_LOBBY_VOXELES.pie,
+  ],
+};
+
+export const SENDA_AGORA_VOXELES: PuntoRuta[] = [
+  [12.1, -.27, ACCESO_SUR_VOXELES.explanadaZ],
+  [14.25, -.27, AGORA_BORDE_SUR + .43],
+  [HUELLA_AGORA_VOXELES.x + 1.02, -.27, AGORA_BORDE_SUR + .43],
+  [HUELLA_AGORA_VOXELES.x + 1.02, -.05, HUELLA_AGORA_VOXELES.z + AGORA_RADIO * .36],
+  [HUELLA_AGORA_VOXELES.x - .33, -.05, HUELLA_AGORA_VOXELES.z + AGORA_RADIO * .36],
+];
+
+// Centros de los descansos, desde el Auditorio hasta el Piso 2.
+export const CARACOL_AUDITORIO_VOXELES: [PuntoRuta, PuntoRuta, PuntoRuta, PuntoRuta, PuntoRuta] = [
+  [9.06, -.8, 10.89],
+  [9.06, .05, LINEA_DESCANSO_CARACOL],
+  [11.88, 1.25, 13.71],
+  [11.88, 2.55, 10.89],
+  [9.06, 3.8, 10.89],
+];
+
 export type TramoRuta = {
   nivel: NivelCampus;
   nivelLlegada: NivelCampus;
@@ -870,30 +947,37 @@ type NodoRuta = { nivel: NivelCampus; punto: PuntoRuta; nombre: string };
 // Los nodos interiores están en puertas o pasillos. Los puntos intermedios
 // reproducen los giros de los accesos, las rampas y los descansos.
 const PASOS_CAMPUS: Record<string, NodoRuta> = {
-  'p1-entrada-principal': { nivel: 'p1', punto: [-4.7, -.27, 19.65], nombre: 'Entrada principal' },
-  'p1-lobby': { nivel: 'p1', punto: [-5.2, .05, 10.15], nombre: 'Lobby' },
+  'p1-entrada-principal': { nivel: 'p1', punto: ACCESO_SUR_VOXELES.entrada, nombre: 'Entrada principal' },
+  'escalera-lobby': { nivel: 'p1', punto: ESCALERA_LOBBY_VOXELES.pie, nombre: 'la escalera al este de la rampa' },
+  'p1-lobby': { nivel: 'p1', punto: [EJE_LOBBY_VOXELES, .05, LINEA_DESCANSO_CARACOL - .78], nombre: 'Lobby' },
   'lobby-oeste': { nivel: 'p1', punto: [-11.87, .05, 7.8], nombre: 'el lado oeste del Lobby' },
-  'lobby-este': { nivel: 'p1', punto: [5.47, .05, 7.76], nombre: 'el lado este del Lobby' },
+  'lobby-este': { nivel: 'p1', punto: [EJE_LOBBY_VOXELES, .05, 7.76], nombre: 'el lado este del Lobby' },
   'paso-laboratorios': { nivel: 'p1', punto: [5.47, -.43, 6.25], nombre: 'el pasillo de laboratorios' },
   'paso-central': { nivel: 'p1', punto: [5.47, -.43, -.4], nombre: 'la intersección de los laboratorios' },
   'paso-oficinas': { nivel: 'p1', punto: [5.47, .05, -6.08], nombre: 'el pasillo entre las oficinas' },
   'paso-domo': { nivel: 'p1', punto: [-11.45, -.43, 3.65], nombre: 'el acceso oeste del Domo' },
   'p1-domo': { nivel: 'p1', punto: [-9.55, -.43, 3.65], nombre: 'Domo' },
   'paso-aulas': { nivel: 'p1', punto: [-11.45, -.5, -7.3], nombre: 'el pasillo de las Aulas' },
+  'puerta-aulas': {
+    nivel: 'p1', punto: [PUERTAS_EDIFICIO_VOXELES.aulas.x, -.46, -9.45], nombre: 'la puerta norte hacia las Aulas',
+  },
+  'puerta-banos': {
+    nivel: 'p1', punto: [PUERTAS_EDIFICIO_VOXELES.banos.x, -.375, -9.65], nombre: 'la puerta hacia los baños exteriores',
+  },
   'patio-sur': { nivel: 'p1', punto: [-8.4, -.375, -10.92], nombre: 'el borde sur del Patio' },
   'p1-patio-maniobras': { nivel: 'p1', punto: [-4.9, -.375, -13.2], nombre: 'Patio de maniobras' },
   'escalera-norte': { nivel: 'p1', punto: [.75, -.375, -10.15], nombre: 'las escaleras norte' },
-  'plaza-sur': { nivel: 'p1', punto: [5.1, -.27, 14.45], nombre: 'la explanada sur' },
-  'plaza-este': { nivel: 'p1', punto: [12.89, .05, 14.25], nombre: 'la galería sureste' },
-  'escalera-auditorio': { nivel: 'p1', punto: [11.88, .05, 10.89], nombre: 'el descanso del Auditorio' },
+  'plaza-sur': { nivel: 'p1', punto: [ACCESO_SUR_VOXELES.entrada[0], -.27, ACCESO_SUR_VOXELES.explanadaZ], nombre: 'la explanada sur' },
+  'plaza-este': { nivel: 'p1', punto: [12.1, -.27, ACCESO_SUR_VOXELES.explanadaZ], nombre: 'la explanada sureste' },
+  'escalera-auditorio': { nivel: 'p1', punto: CARACOL_AUDITORIO_VOXELES[1], nombre: 'el descanso del Auditorio' },
   'p1-auditorio': { nivel: 'p1', punto: [9.06, -.8, 10.5], nombre: 'Auditorio' },
-  'escalera-caseta': { nivel: 'p1', punto: [12.48, 0, 18.26], nombre: 'las escaleras de vigilancia' },
-  'escalera-caseta-pb': { nivel: 'pb', punto: [12.48, -3, 16.5], nombre: 'el descanso de Planta Baja' },
+  'escalera-caseta': { nivel: 'p1', punto: [12.48, 0, HUELLA_CASETAS.z + .56], nombre: 'las escaleras de vigilancia' },
+  'escalera-caseta-pb': { nivel: 'pb', punto: [12.48, -3, HUELLA_CASETAS.z - 1.2], nombre: 'el descanso de Planta Baja' },
   'pb-estacionamiento': { nivel: 'pb', punto: [2.7, -2.97, 7.5], nombre: 'Estacionamiento' },
   'pb-areas-verdes': { nivel: 'pb', punto: [-7.4, -2.675, -4.6], nombre: 'Áreas verdes' },
   'llegada-domo': { nivel: 'p2', punto: [-9.76, 3.8, 5.45], nombre: 'el barandal oeste' },
   'llegada-norte': { nivel: 'p2', punto: [6.43, 3.8, -8.34], nombre: 'el acceso norte del Piso 2' },
-  'llegada-sur': { nivel: 'p2', punto: [11.88, 3.8, 10.29], nombre: 'el acceso sureste del Piso 2' },
+  'llegada-sur': { nivel: 'p2', punto: [CARACOL_AUDITORIO_VOXELES[4][0], 3.8, 10.29], nombre: 'el acceso sureste del Piso 2' },
   'p2-oeste': { nivel: 'p2', punto: [-10.55, 3.8, 8.62], nombre: 'el pasillo oeste' },
   'p2-sur': { nivel: 'p2', punto: [6.05, 3.8, 8.63], nombre: 'el pasillo sur' },
   'p2-este': { nivel: 'p2', punto: [6.05, 3.8, 1.12], nombre: 'el pasillo este' },
@@ -904,54 +988,76 @@ type EnlaceRuta = [desde: string, hasta: string, giros?: PuntoRuta[], ida?: stri
 
 const ENLACES_CAMPUS: EnlaceRuta[] = [
   ['p1-entrada-principal', 'p1-lobby', [
-    [-7.85, -.26, 15.42], [-2.75, -.16, 15.42], [-2.75, -.16, 13.92],
-    [-7.85, -.06, 13.92], [-7.85, -.06, 12.42], [-5.2, .05, 12.42],
+    ...SENDAS_LOBBY_VOXELES.comun.slice(1), ...SENDAS_LOBBY_VOXELES.rampa.slice(1, -1),
+    ...RAMPA_LOBBY_VOXELES,
   ], 'Sigue la rampa en zigzag y entra por el Lobby.', 'Sal del Lobby por la rampa en zigzag hacia la Entrada principal.'],
+  ['p1-entrada-principal', 'escalera-lobby', [
+    ...SENDAS_LOBBY_VOXELES.escalera.slice(0, -1),
+  ],
+    'Cruza la explanada hasta los escalones del lado este de la rampa.',
+    'Cruza la explanada hacia la Entrada principal.'],
+  ['escalera-lobby', 'p1-lobby', [
+    ESCALERA_LOBBY_VOXELES.cabecera, [PUERTAS_EDIFICIO_VOXELES.lobby.x, .05, ESCALERA_LOBBY_VOXELES.cabecera[2]],
+    [PUERTAS_EDIFICIO_VOXELES.lobby.x, PUERTAS_EDIFICIO_VOXELES.lobby.piso, PUERTAS_EDIFICIO_VOXELES.lobby.z],
+  ], 'Sube los escalones junto a la fachada y entra al Lobby por la puerta principal.',
+  'Sal del Lobby y baja por los escalones junto a la fachada.'],
   ['p1-lobby', 'lobby-oeste', [[-11.87, .05, 10.15]]],
-  ['p1-lobby', 'lobby-este', [[5.47, .05, 10.15]]],
+  ['p1-lobby', 'lobby-este'],
   ['lobby-oeste', 'paso-domo', [[-11.87, -.43, 4.35], [-11.87, -.43, 3.65]],
     'Baja por la rampa oeste del Lobby hacia el Domo.', 'Sube por la rampa oeste hasta el Lobby.'],
   ['paso-domo', 'p1-domo'], ['paso-domo', 'paso-aulas'],
-  ['paso-aulas', 'patio-sur', [[-11.45, -.5, -9.75], [-8.4, -.375, -9.75]]],
+  ['paso-aulas', 'puerta-aulas', [[
+    PUERTAS_EDIFICIO_VOXELES.aulas.x, PUERTAS_EDIFICIO_VOXELES.aulas.piso, PUERTAS_EDIFICIO_VOXELES.aulas.z,
+  ]], 'Avanza por el pasillo y cruza la puerta norte hacia las Aulas.', 'Entra al edificio por la puerta de las Aulas.'],
+  ['puerta-aulas', 'patio-sur', [[-11.45, -.375, -10.92]]],
   ['patio-sur', 'p1-patio-maniobras'],
   ['p1-patio-maniobras', 'escalera-norte', [[.75, -.375, -13.2]]],
   ['lobby-este', 'paso-laboratorios', undefined, 'Baja tres escalones al pasillo de laboratorios.',
     'Sube tres escalones para volver al Lobby.'],
   ['paso-laboratorios', 'paso-central'], ['paso-central', 'paso-oficinas', [[5.47, -.43, -1.9], [5.47, .05, -2.6]]],
-  ['paso-oficinas', 'escalera-norte', [[5.6, .05, -8.1], [4.8, -.375, -10.15]]],
-  ['p1-entrada-principal', 'plaza-sur', [[5.1, -.27, 19.65]]],
-  ['lobby-este', 'plaza-sur', [[5.47, .05, 10.55], [5.1, -.27, 12.2]]],
-  ['plaza-sur', 'plaza-este', [[8.1, 0, 14.3], [12.89, .05, 14.25]]],
-  ['plaza-este', 'escalera-auditorio', [[12.89, .05, 10.89]]],
-  ['plaza-este', 'escalera-caseta', [[12.48, 0, 14.25]]],
-  ['escalera-auditorio', 'p1-auditorio', [[9.06, -.8, 10.89]], 'Baja por el primer tramo del caracol al Auditorio.',
+  ['paso-oficinas', 'puerta-banos', [
+    [5.48, .05, -7.95],
+    [PUERTAS_EDIFICIO_VOXELES.banos.x, PUERTAS_EDIFICIO_VOXELES.banos.piso, PUERTAS_EDIFICIO_VOXELES.banos.z],
+  ], 'Continúa por el pasillo y cruza la puerta norte de los baños exteriores.',
+  'Regresa al pasillo interior por la puerta de los baños exteriores.'],
+  ['puerta-banos', 'escalera-norte', [[5.48, -.375, -10.15]]],
+  ['p1-entrada-principal', 'plaza-sur'],
+  ['plaza-sur', 'plaza-este'],
+  ['p1-lobby', 'escalera-auditorio', [[7.45, .05, 13.34], [7.45, .05, LINEA_DESCANSO_CARACOL]],
+    'Al entrar al Lobby, gira a la derecha hacia la escalera de caracol.',
+    'Vuelve por el acceso directo de la escalera de caracol al Lobby.'],
+  ['plaza-este', 'escalera-caseta', [[12.48, 0, HUELLA_CASETAS.z - 2.15]]],
+  ['escalera-auditorio', 'p1-auditorio', [CARACOL_AUDITORIO_VOXELES[0]], 'Baja por el primer tramo del caracol al Auditorio.',
     'Sube por el caracol hasta el descanso del Piso 1.'],
-  ['escalera-caseta', 'escalera-caseta-pb', [[16.74, -1.5, 18.26], [16.74, -1.5, 16.5]],
+  ['escalera-caseta', 'escalera-caseta-pb', [[16.74, -1.5, HUELLA_CASETAS.z + .56], [16.74, -1.5, HUELLA_CASETAS.z - 1.2]],
     'Baja por las escaleras de vigilancia a Planta Baja.', 'Sube las escaleras de vigilancia al Piso 1.'],
-  ['escalera-caseta-pb', 'pb-estacionamiento', [[12.48, -3, 13], [5.5, -2.97, 13], [5.5, -2.97, 7.5]]],
+  ['escalera-caseta-pb', 'pb-estacionamiento', [[12.48, -3, 13], [5.5, -2.97, 13], [5.5, -2.97, 7.5]],
+    'Desde el pie de las escaleras de vigilancia, sigue el pasillo hacia el estacionamiento.',
+    'Regresa a las escaleras de la caseta de vigilancia por el pasillo de Planta Baja.'],
   ['pb-estacionamiento', 'pb-areas-verdes', [[-6.9, -2.97, 7.5], [-6.9, -2.97, -1.2]]],
   ['p1-domo', 'llegada-domo', [[-9.05, -.43, 3.65], [-4.45, 1.69, 3.65], [-4.45, 1.69, 5.45]],
     'Sube por las escaleras del Domo al barandal oeste del Piso 2.', 'Baja por las escaleras del Domo al Piso 1.'],
   ['escalera-norte', 'llegada-norte', [[5.6, 3.8, -10.15], [6.43, 3.8, -10.15]],
     'Sube por las escaleras norte del Patio y gira hacia el pasillo del Piso 2.',
     'Baja por las escaleras norte hacia el Patio de maniobras.'],
-  ['escalera-auditorio', 'llegada-sur', [[11.88, .75, 12.92], [9.06, 1.85, 12.92], [9.06, 2.55, 10.89], [11.88, 3.8, 10.89]],
+  ['escalera-auditorio', 'llegada-sur', CARACOL_AUDITORIO_VOXELES.slice(2),
     'Sube por el caracol cuadrado del Auditorio al Piso 2.', 'Baja por el caracol cuadrado hasta el descanso del Piso 1.'],
   ['llegada-domo', 'p2-oeste', [[-10.55, 3.8, 5.45]]],
   ['p2-oeste', 'p2-sur'], ['p2-sur', 'p2-este'], ['p2-este', 'p2-norte'],
   ['llegada-norte', 'p2-norte', [[6.05, 3.8, -8.08]]],
-  ['llegada-sur', 'p2-sur', [[11.88, 3.8, 8.63]]],
+  ['llegada-sur', 'p2-sur', [[9.06, 3.8, 8.63]]],
 ];
 
 // Cada destino restante se conecta por el lado de su puerta. Los anexos
 // comparten la red de la maqueta aunque no tengan una fila en Supabase.
 const ACCESOS_CAMPUS: [id: string, desde: string, punto: PuntoRuta, giros?: PuntoRuta[]][] = [
-  ['pb-caseta-vigilancia', 'escalera-caseta-pb', [9.9, -2.95, 19.82], [[13.25, -3, 16.5], [13.25, -3, 19.82]]],
-  ['p1-caseta-vigilancia', 'escalera-caseta', [9.9, .05, 19.82], [[12.35, .05, 19.82]]],
-  ['p1-agora', 'plaza-este', [17.35, -.05, 16.55], [[13.25, .05, 18.95], [18.2, -.05, 18.95], [18.2, -.05, 16.55]]],
-  ['p1-aulas', 'paso-aulas', [-18.4, -.5, -12], [[-11.9, -.5, -12]]],
-  ['p1-entrada-patio-maniobras', 'p1-aulas', [-20.5, .15, -17.9], [[-11.9, -.5, -12], [-11.9, -.5, -16.65], [-20.5, -.5, -16.65]]],
-  ['p1-banos-afuera', 'escalera-norte', [9.6, -.55, -14.1], [[6.45, -.375, -10.15], [6.45, -.375, -14.1]]],
+  ['pb-caseta-vigilancia', 'escalera-caseta-pb', [9.9, -2.95, HUELLA_CASETAS.z + 2.12],
+    [[13.25, -3, HUELLA_CASETAS.z - 1.2], [13.25, -3, HUELLA_CASETAS.z + 2.12]]],
+  ['p1-caseta-vigilancia', 'escalera-caseta', [9.9, .05, HUELLA_CASETAS.z + 2.12], [[12.35, .05, HUELLA_CASETAS.z + 2.12]]],
+  ['p1-agora', 'plaza-este', SENDA_AGORA_VOXELES[SENDA_AGORA_VOXELES.length - 1], SENDA_AGORA_VOXELES.slice(1, -1)],
+  ['p1-aulas', 'puerta-aulas', [-18.4, -.5, -12], [[-11.45, -.5, -12]]],
+  ['p1-entrada-patio-maniobras', 'puerta-aulas', [-11.45, -.49, -9.95]],
+  ['p1-banos-afuera', 'puerta-banos', [9.6, -.55, -14.1], [[6.45, -.375, -10.15], [6.45, -.375, -14.1]]],
   ['p1-lab-electronica', 'paso-laboratorios', [4.43, -.43, 4.1], [[5.47, -.43, 4.1]]],
   ['p1-lab-fisica', 'paso-central', [4.43, -.43, -.4]],
   ['p1-lab-biotec-2', 'paso-laboratorios', [6.36, -.43, 3.65], [[5.47, -.43, 3.65]]],
