@@ -10,7 +10,9 @@ Los visitantes recorren los lugares del campus con su celular, un administrador 
 | Panel web de administración | React + Vite | `web/` |
 | Backend compartido | Supabase: Auth, Postgres, Storage, Realtime y Edge Functions | `supabase/` |
 | Código común (tipos y API) | TypeScript | `compartido/` |
-| Realidad aumentada | Ficha viva sobre el código QR en Escanear (`expo-camera`) y visor "Ver en AR" con `<model-viewer>` y Scene Viewer en Android | `app/` |
+| Realidad aumentada | Ficha viva sobre el código QR en Escanear (`expo-camera`) y visor "Ver 3D" / "Ver en AR" con `<model-viewer>` y Scene Viewer en Android | `app/` |
+| Recorrido 3D del campus | Maqueta del campus por niveles con Three.js dentro de un WebView | `app/` |
+| Modelos 3D | 18 modelos `.glb` propios, generados por script, sin licencias de terceros | `modelos-3d/` |
 
 ## Sprints
 
@@ -19,7 +21,7 @@ Los visitantes recorren los lugares del campus con su celular, un administrador 
 | 1 | Modelo de datos, backend y autenticación | **Listo** |
 | 2 | CRUD en el panel web y catálogo en la app | **Listo** ([detalle](docs/sprint-2.md)) |
 | 3 | QR, mapa y estadísticas | **Listo** ([detalle](docs/sprint-3.md)) |
-| 4 | Módulo de realidad aumentada, pulido y presentación | **Ficha viva y Ver en AR listos** ([detalle](docs/sprint-4.md)); falta subir los modelos, validar en Android real y el APK |
+| 4 | Módulo de realidad aumentada, pulido y presentación | **Ficha viva, Ver 3D / Ver en AR, recorrido 3D, rediseño de la app y 18 modelos 3D listos** ([detalle](docs/sprint-4.md)); falta subir los modelos a cada lugar desde el panel, validar en Android real y generar el APK |
 
 **Fecha límite:** 10 de diciembre de 2026.
 
@@ -36,6 +38,15 @@ Los visitantes recorren los lugares del campus con su celular, un administrador 
 - **Login funcionando** en la app (iniciar sesión, registro y recuperar contraseña) y en el panel (acceso solo para guías y administradores).
 - **Datos de prueba**: 5 categorías, 10 lugares y 3 eventos, y un script que crea una cuenta de demostración por rol.
 
+## Qué incluye el Sprint 4
+
+- **Ficha viva en Escanear**: al apuntar la cámara a un código QR del recorrido, aparece sobre él una ficha con el lugar; se puede fijar y abrir su detalle o su modelo.
+- **Ver 3D y Ver en AR** (`app/src/app/(app)/ar/[id].tsx`): visor del modelo del lugar con `<model-viewer>`; en Android, "Ver en AR" abre Scene Viewer y coloca el modelo a tamaño real. El detalle del lugar muestra una vista previa del modelo.
+- **Recorrido 3D del campus** (`app/src/app/(app)/recorrido-3d.tsx`): maqueta por niveles (planta baja, piso 1 y piso 2) con vista aérea, entrada a cada piso, búsqueda de ruta, recorrido guiado, etiquetas y gestos táctiles.
+- **Rediseño de la interfaz de la app**: nueva paleta, tipografía, espaciado y sombras, kit de componentes reutilizables en `app/src/ui/`, barra de pestañas flotante y ajustes para pantallas compactas.
+- **18 modelos 3D** en `modelos-3d/` para los lugares del campus: laboratorios, patio de maniobras, entrada y lobby, jardín, estacionamiento, aulas, domo, servicios escolares, auditorio, ágora, oficinas, dirección, recursos materiales y baños. Tabla completa, tamaños y códigos QR en [modelos-3d/README.md](modelos-3d/README.md).
+- **Lugares reales del campus**: `supabase/lugares_campus.sql` organiza el catálogo en 24 lugares por piso, con códigos QR fijos.
+
 ## Estructura
 
 ```
@@ -47,8 +58,10 @@ guia-campus/
 │   ├── migrations/      Esquema, seguridad, storage (en orden)
 │   ├── pruebas/         Pruebas de permisos (se pegan en el SQL Editor)
 │   ├── functions/       Edge Function de notificaciones
-│   └── seed.sql         Datos de prueba
-├── scripts/             Script de cuentas de demostración
+│   ├── seed.sql         Datos de prueba
+│   └── lugares_campus.sql  Lugares reales del campus (Sprint 4)
+├── modelos-3d/          Modelos .glb de la realidad aumentada
+├── scripts/             Cuentas de demostración y generador de modelos 3D
 ├── docs/                Documentación del proyecto
 ├── CLAUDE.md            Instrucciones para asistentes de IA del equipo
 └── .claude/agents/      Agentes revisores (esquema y seguridad)
