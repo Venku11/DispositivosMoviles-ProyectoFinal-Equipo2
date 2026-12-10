@@ -3,7 +3,8 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { NOMBRE_ROL, type Lugar } from '@guia/compartido';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { useApariencia } from '@/contexto/Apariencia';
 import { useSesion } from '@/contexto/Sesion';
 import { desactivarNotificaciones } from '@/lib/notificaciones';
 import { api } from '@/lib/supabase';
@@ -85,6 +86,7 @@ export default function Perfil() {
   const [iconoElegido, setIconoElegido] = useState<IconoAvatar | null>(null);
   const [colorElegido, setColorElegido] = useState<string>(COLORES_AVATAR[0]);
   const [avatarTocado, setAvatarTocado] = useState(false);
+  const { barraTransparente, cambiarBarraTransparente } = useApariencia();
   const [favoritos, setFavoritos] = useState<Lugar[] | null>(null);
   const [historial, setHistorial] = useState<Visita[] | null>(null);
   const [eventos, setEventos] = useState<Evento[] | null>(null);
@@ -421,6 +423,26 @@ export default function Perfil() {
         </Aparecer>
 
         <Aparecer indice={4}>
+          <Seccion titulo="Apariencia">
+            <View style={s.filaAjuste}>
+              <View style={s.textoAjuste}>
+                <Text style={[tipografia.etiqueta, s.tituloAjuste]}>Barra de cristal líquido</Text>
+                <Text style={[tipografia.cuerpoChico, s.detalleAjuste]}>
+                  La barra de abajo se vuelve translúcida, con brillo de vidrio.
+                </Text>
+              </View>
+              <Switch
+                value={barraTransparente}
+                onValueChange={cambiarBarraTransparente}
+                trackColor={{ false: colores.textoSuave, true: colores.primario }}
+                thumbColor="#FFFFFF"
+                accessibilityLabel="Barra de cristal líquido"
+              />
+            </View>
+          </Seccion>
+        </Aparecer>
+
+        <Aparecer indice={5}>
           <Boton
             titulo="Cerrar sesión"
             icono="logout"
@@ -492,6 +514,17 @@ const s = StyleSheet.create({
     borderColor: colores.transparente,
   },
   bolaActiva: { borderColor: colores.texto },
+  filaAjuste: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.m,
+    minHeight: 64,
+    paddingHorizontal: espacio.m,
+    paddingVertical: espacio.s,
+  },
+  textoAjuste: { flex: 1, gap: 2 },
+  tituloAjuste: { color: colores.texto },
+  detalleAjuste: { color: colores.textoSuave },
   seccion: { gap: espacio.xs },
   // Sin sombra: el recorte hace que la onda de Android respete las esquinas redondeadas.
   grupo: { overflow: 'hidden' },
