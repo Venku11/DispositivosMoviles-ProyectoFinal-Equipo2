@@ -848,7 +848,7 @@ export function generarHtmlRecorrido3D(
             var giro = Math.min(pellizco.distancia, pellizcoAnterior.distancia) > 19
               ? Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.8
               : 0;
-            orbitarCamara(-desplazamientoX, -desplazamientoY, -giro);
+            orbitarCamara(-desplazamientoX, desplazamientoY, -giro);
           } else {
             desplazarCamara(desplazamientoX, desplazamientoY);
           }
