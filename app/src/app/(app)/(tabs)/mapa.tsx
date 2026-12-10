@@ -267,11 +267,12 @@ const s = StyleSheet.create({
   chipPuntoActivo: { borderWidth: 1.5, borderColor: colores.primarioTexto },
   chipTexto: { color: colores.texto, fontWeight: '600' },
   chipTextoActivo: { color: colores.primarioTexto },
+  // bottom: 96 deja libre el espacio de la barra de pestañas flotante.
   aviso: {
     position: 'absolute',
     left: espacio.m,
     right: espacio.m,
-    bottom: espacio.m,
+    bottom: 96,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -288,7 +289,7 @@ const s = StyleSheet.create({
     position: 'absolute',
     left: espacio.m,
     right: espacio.m,
-    bottom: espacio.m,
+    bottom: 96,
     backgroundColor: colores.superficie,
     borderRadius: radio,
     padding: espacio.m,

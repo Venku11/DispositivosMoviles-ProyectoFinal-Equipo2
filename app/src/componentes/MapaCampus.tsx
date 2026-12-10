@@ -23,6 +23,8 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
   const [listo, setListo] = useState(false);
   const [conUbicacion, setConUbicacion] = useState(false);
   const [buscandoUbicacion, setBuscandoUbicacion] = useState(false);
+  // Vista satelital: 'hybrid' es la imagen satelital con calles y nombres.
+  const [satelital, setSatelital] = useState(false);
   const yaEncuadrado = useRef(false);
 
   // Si el permiso de ubicación ya estaba concedido, se muestra el punto azul sin preguntar.
@@ -96,6 +98,7 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
         ref={mapa}
         style={StyleSheet.absoluteFill}
         initialRegion={REGION_INICIAL}
+        mapType={satelital ? 'hybrid' : 'standard'}
         onMapReady={() => setListo(true)}
         showsUserLocation={conUbicacion}
         showsMyLocationButton={false}
@@ -137,6 +140,20 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
         ) : (
           <MaterialCommunityIcons name="crosshairs-gps" size={24} color={colores.primario} />
         )}
+      </Pressable>
+
+      {/* Debajo del botón de ubicación (72 + 48 de alto + 8 de separación). */}
+      <Pressable
+        style={[s.botonUbicacion, { top: 128 }]}
+        onPress={() => setSatelital((v) => !v)}
+        accessibilityRole="button"
+        accessibilityLabel={satelital ? 'Ver mapa normal' : 'Ver mapa satelital'}
+      >
+        <MaterialCommunityIcons
+          name={satelital ? 'map-outline' : 'satellite-variant'}
+          size={24}
+          color={colores.primario}
+        />
       </Pressable>
     </View>
   );
