@@ -296,7 +296,7 @@ const s = StyleSheet.create({
     borderTopColor: colores.borde,
     padding: espacio.m,
     // La barra de pestañas flotante tapa el borde inferior: el campo y el botón quedan arriba de ella.
-    paddingBottom: 96,
+    paddingBottom: 112,
     gap: espacio.s,
   },
   manualTitulo: { fontSize: 14, fontWeight: '600', color: colores.texto },
