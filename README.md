@@ -17,7 +17,7 @@ Los visitantes recorren los lugares del campus con su celular, un administrador 
 | Sprint | Contenido | Estado |
 |---|---|---|
 | 1 | Modelo de datos, backend y autenticación | **Listo** |
-| 2 | CRUD en el panel web y catálogo en la app | **Listo** ([detalle](docs/sprint-2.md)) |
+| 2 | CRUD en el panel web, catálogo y barra de pestañas flotante en la app | **Listo** ([detalle](docs/sprint-2.md)) |
 | 3 | QR, mapa y estadísticas | **Listo** ([detalle](docs/sprint-3.md)) |
 | 4 | Módulo de realidad aumentada, pulido y presentación | Pendiente |
 
