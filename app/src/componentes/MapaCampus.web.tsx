@@ -2,8 +2,13 @@
 // así que aquí se muestra un mapa de OpenStreetMap (iframe) con el lugar elegido
 // y una lista para elegir lugares. En Android e iOS se usa MapaCampus.tsx.
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CENTRO_CAMPUS, type PropsMapaCampus } from '@/lib/campus';
-import { colores, espacio, radio } from './tema';
+import { useEspacioBarra } from '@/ui/hooks';
+import { alturas, colores, espacio, radios, tipografia } from '@/ui/tokens';
+
+// Alto estimado de la tarjeta del lugar elegido (arcilla alta con foto de 72 dp y botones).
+const ALTO_ESTIMADO_TARJETA = 170;
 
 // Medio ancho del recuadro que muestra el iframe, en grados (unos 250 m).
 const MARGEN = 0.0025;
@@ -14,13 +19,16 @@ function urlOpenStreetMap(latitud: number, longitud: number): string {
 }
 
 export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: PropsMapaCampus) {
+  const { top } = useSafeAreaInsets();
+  const { anclaSobreBarra } = useEspacioBarra();
   const elegido = lugares.find((l) => l.id === seleccionadoId);
   const centro = elegido
     ? { latitud: elegido.latitud, longitud: elegido.longitud }
     : (lugares[0] ?? CENTRO_CAMPUS);
 
   return (
-    <View style={s.contenedor}>
+    // Debajo de los filtros (que flotan arriba) y encima de la tarjeta del lugar.
+    <View style={[s.contenedor, { paddingTop: top + espacio.sm + alturas.chip + espacio.sm }]}>
       <View style={s.mapa}>
         <iframe
           title={elegido ? `Mapa: ${elegido.nombre}` : 'Mapa del campus'}
@@ -28,8 +36,14 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
           style={{ border: 0, width: '100%', height: '100%' }}
         />
       </View>
-      <ScrollView style={s.lista} contentContainerStyle={s.listaContenido}>
-        <Text style={s.nota}>
+      <ScrollView
+        style={s.lista}
+        contentContainerStyle={[
+          s.listaContenido,
+          { paddingBottom: anclaSobreBarra + ALTO_ESTIMADO_TARJETA },
+        ]}
+      >
+        <Text style={[tipografia.cuerpoChico, s.nota]}>
           En el celular verás todos los lugares en un mapa interactivo. Aquí elige un lugar de la
           lista para verlo.
         </Text>
@@ -44,7 +58,7 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
               accessibilityState={{ selected: activo }}
             >
               <View style={[s.punto, { backgroundColor: colorDe(lugar) }]} />
-              <Text style={s.nombre} numberOfLines={1}>
+              <Text style={[tipografia.etiqueta, s.nombre]} numberOfLines={1}>
                 {lugar.nombre}
               </Text>
             </Pressable>
@@ -56,25 +70,27 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
 }
 
 const s = StyleSheet.create({
-  // Debajo de los filtros (que flotan arriba) y encima de la tarjeta del lugar.
-  contenedor: { position: 'absolute',
+  contenedor: {
+    position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
-    left: 0, paddingTop: 64, flexDirection: 'column' },
+    left: 0,
+    flexDirection: 'column',
+  },
   mapa: { flex: 3, minHeight: 240 },
   lista: { flex: 2, backgroundColor: colores.superficie },
-  listaContenido: { padding: espacio.m, gap: espacio.xs, paddingBottom: 220 },
+  listaContenido: { padding: espacio.m, gap: espacio.xs },
   nota: { color: colores.textoSuave, marginBottom: espacio.s },
   fila: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: espacio.s,
-    paddingVertical: espacio.s,
+    minHeight: 48,
     paddingHorizontal: espacio.s,
-    borderRadius: radio,
+    borderRadius: radios.m,
   },
-  filaActiva: { backgroundColor: colores.fondo },
+  filaActiva: { backgroundColor: colores.primarioClaro },
   punto: { width: 12, height: 12, borderRadius: 6 },
-  nombre: { color: colores.texto, fontWeight: '600', flexShrink: 1 },
+  nombre: { color: colores.texto, flexShrink: 1 },
 });

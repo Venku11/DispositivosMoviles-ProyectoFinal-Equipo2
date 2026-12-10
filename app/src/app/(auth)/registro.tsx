@@ -1,8 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Text } from 'react-native';
-import { Boton, Campo, MensajeError, Pantalla, estilos } from '@/componentes/Formulario';
+import { Alert, StyleSheet } from 'react-native';
+import { BloqueMarca } from '@/componentes/BloqueMarca';
+import { Boton, Campo, MensajeError, Pantalla } from '@/componentes/Formulario';
 import { api } from '@/lib/supabase';
+import { Aparecer } from '@/ui/animaciones';
+import { espacio } from '@/ui/tokens';
 
 export default function Registro() {
   const [nombreCompleto, setNombreCompleto] = useState('');
@@ -53,24 +56,41 @@ export default function Registro() {
 
   return (
     <Pantalla>
-      <Text style={estilos.titulo}>Crear cuenta</Text>
-      <Text style={estilos.subtitulo}>Regístrate para guardar favoritos y tu historial</Text>
+      <Aparecer indice={0}>
+        <BloqueMarca
+          titulo="Crear cuenta"
+          subtitulo="Regístrate para guardar favoritos y tu historial"
+          lado={56}
+        />
+      </Aparecer>
 
-      <Campo etiqueta="Nombre completo" value={nombreCompleto} onChangeText={setNombreCompleto}
-        autoComplete="name" placeholder="Como quieres que te llamemos" />
-      <Campo etiqueta="Nombre de usuario" value={nombreUsuario}
-        onChangeText={(t) => setNombreUsuario(t.toLowerCase())}
-        autoCapitalize="none" autoCorrect={false} placeholder="ej. daniel_rh" />
-      <Campo etiqueta="Correo" value={correo} onChangeText={setCorreo} autoCapitalize="none"
-        autoComplete="email" keyboardType="email-address" placeholder="tucorreo@ejemplo.com" />
-      <Campo etiqueta="Contraseña" value={contrasena} onChangeText={setContrasena} secureTextEntry
-        autoComplete="new-password" placeholder="Mínimo 8 caracteres" />
-      <Campo etiqueta="Confirmar contraseña" value={confirmacion} onChangeText={setConfirmacion}
-        secureTextEntry autoComplete="new-password" onSubmitEditing={registrar} />
+      <Aparecer indice={1} style={estilos.grupo}>
+        <Campo etiqueta="Nombre completo" value={nombreCompleto} onChangeText={setNombreCompleto}
+          autoComplete="name" placeholder="Como quieres que te llamemos" />
+        <Campo etiqueta="Nombre de usuario" value={nombreUsuario}
+          onChangeText={(t) => setNombreUsuario(t.toLowerCase())}
+          autoCapitalize="none" autoCorrect={false} placeholder="ej. daniel_rh" />
+      </Aparecer>
+      <Aparecer indice={2}>
+        <Campo etiqueta="Correo" value={correo} onChangeText={setCorreo} autoCapitalize="none"
+          autoComplete="email" keyboardType="email-address" placeholder="tucorreo@ejemplo.com" />
+      </Aparecer>
+      <Aparecer indice={3} style={estilos.grupo}>
+        <Campo etiqueta="Contraseña" value={contrasena} onChangeText={setContrasena} secureTextEntry
+          autoComplete="new-password" placeholder="Mínimo 8 caracteres" />
+        <Campo etiqueta="Confirmar contraseña" value={confirmacion} onChangeText={setConfirmacion}
+          secureTextEntry autoComplete="new-password" onSubmitEditing={registrar} />
+      </Aparecer>
 
-      <MensajeError mensaje={error} />
-      <Boton titulo="Crear cuenta" onPress={registrar} cargando={cargando} />
-      <Boton titulo="Ya tengo cuenta" variante="texto" onPress={() => router.back()} />
+      <Aparecer indice={4} style={estilos.grupo}>
+        <MensajeError mensaje={error} />
+        <Boton titulo="Crear cuenta" onPress={registrar} cargando={cargando} />
+        <Boton titulo="Ya tengo cuenta" variante="texto" onPress={() => router.back()} />
+      </Aparecer>
     </Pantalla>
   );
 }
+
+const estilos = StyleSheet.create({
+  grupo: { gap: espacio.m },
+});

@@ -1,27 +1,53 @@
 // Mapa de lugares (Sprint 3): marcadores por categoría, filtro, tarjeta del lugar elegido
 // y botón para abrir su detalle. El detalle registra la visita con origen 'mapa'.
 // También se abre desde "Ver en el mapa" del detalle: /mapa?lugar=<id>&t=<marca de tiempo>.
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Categoria, Lugar } from '@guia/compartido';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
-  Image,
+  Animated,
   Linking,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapaCampus } from '@/componentes/MapaCampus';
-import { colores, espacio, radio } from '@/componentes/tema';
 import { urlComoLlegar } from '@/lib/campus';
 import { api } from '@/lib/supabase';
+import { useMovimientoReducido } from '@/ui/animaciones';
+import {
+  Boton,
+  BotonIcono,
+  Chip,
+  Cristal,
+  EstadoError,
+  ImagenConFondo,
+  Insignia,
+  Tarjeta,
+  Teselado,
+} from '@/ui/componentes';
+import { useEspacioBarra } from '@/ui/hooks';
+import {
+  colores,
+  curva,
+  duracion,
+  espacio,
+  MARGEN_PANTALLA,
+  radios,
+  resorte,
+  tipografia,
+  zIndex,
+} from '@/ui/tokens';
 
 export default function Mapa() {
   const router = useRouter();
+  const { top } = useSafeAreaInsets();
+  const { anclaSobreBarra } = useEspacioBarra();
   const params = useLocalSearchParams<{ lugar?: string; t?: string }>();
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -100,15 +126,21 @@ export default function Mapa() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={s.filtros}
+        style={[s.filtros, { top: top + espacio.sm - FILTROS_AIRE }]}
         contentContainerStyle={s.filtrosContenido}
       >
-        <Chip texto="Todos" activo={categoriaId === null} onPress={() => elegirCategoria(null)} />
+        <Chip
+          sobreMapa
+          texto="Todos"
+          activo={categoriaId === null}
+          onPress={() => elegirCategoria(null)}
+        />
         {categoriasConLugares.map((c) => (
           <Chip
             key={c.id}
+            sobreMapa
             texto={c.nombre}
-            color={c.color ?? colores.textoSuave}
+            colorCategoria={c.color ?? colores.textoSuave}
             activo={categoriaId === c.id}
             onPress={() => elegirCategoria(categoriaId === c.id ? null : c.id)}
           />
@@ -116,65 +148,88 @@ export default function Mapa() {
       </ScrollView>
 
       {lugares === null && !error && (
-        <View style={s.aviso}>
+        <Cristal tono="claro" radio={radios.l} style={[s.aviso, { bottom: anclaSobreBarra }]}>
           <ActivityIndicator color={colores.primario} />
-          <Text style={s.avisoTexto}>Cargando lugares…</Text>
-        </View>
+          <Text style={[tipografia.cuerpoChico, s.avisoTexto]}>Cargando lugares…</Text>
+        </Cristal>
       )}
 
       {error && (
-        <Pressable style={[s.aviso, s.avisoError]} onPress={() => void cargar()} accessibilityRole="button">
-          <Text style={s.avisoErrorTexto}>{error}</Text>
-          <Text style={s.avisoReintentar}>Toca para reintentar</Text>
-        </Pressable>
+        <Cristal
+          tono="claro"
+          radio={radios.l}
+          style={[s.aviso, s.avisoError, { bottom: anclaSobreBarra }]}
+        >
+          <EstadoError compacto mensaje={error} onReintentar={() => void cargar()} />
+        </Cristal>
       )}
 
       {lugares !== null && !error && visibles.length === 0 && (
-        <View style={s.aviso}>
-          <Text style={s.avisoTexto}>
+        <Cristal tono="claro" radio={radios.l} style={[s.aviso, { bottom: anclaSobreBarra }]}>
+          <Text style={[tipografia.cuerpoChico, s.avisoTexto]}>
             {lugares.length === 0
               ? 'Todavía no hay lugares publicados.'
               : 'No hay lugares en esta categoría.'}
           </Text>
-        </View>
+        </Cristal>
       )}
 
       {seleccionado && (
-        <TarjetaLugar
-          lugar={seleccionado}
-          categoria={nombreCategoria.get(seleccionado.categoria_id ?? -1) ?? null}
-          color={colorDe(seleccionado)}
-          onCerrar={() => setSeleccionadoId(null)}
-          onAbrir={() => abrirDetalle(seleccionado.id)}
-        />
+        <EntradaTarjeta style={[s.tarjetaAncla, { bottom: anclaSobreBarra }]}>
+          <TarjetaLugar
+            lugar={seleccionado}
+            categoria={nombreCategoria.get(seleccionado.categoria_id ?? -1) ?? null}
+            color={colorDe(seleccionado)}
+            onCerrar={() => setSeleccionadoId(null)}
+            onAbrir={() => abrirDetalle(seleccionado.id)}
+          />
+        </EntradaTarjeta>
       )}
     </View>
   );
 }
 
-function Chip({
-  texto,
-  activo,
-  onPress,
-  color,
-}: {
-  texto: string;
-  activo: boolean;
-  onPress: () => void;
-  color?: string;
-}) {
+// Entrada de la tarjeta del lugar elegido: sube 24 dp con resorte y aparece. Solo entrada
+// (la salida inmediata es el comportamiento de siempre). Con "reducir movimiento", fundido corto.
+function EntradaTarjeta({ children, style }: { children: ReactNode; style: StyleProp<ViewStyle> }) {
+  const reducido = useMovimientoReducido();
+  const opacidad = useRef(new Animated.Value(0)).current;
+  const desplazamiento = useRef(new Animated.Value(reducido ? 0 : DESPLAZAMIENTO_ENTRADA)).current;
+
+  useEffect(() => {
+    const animacion = reducido
+      ? Animated.timing(opacidad, {
+          toValue: 1,
+          duration: duracion.reducida,
+          easing: curva.entrada,
+          useNativeDriver: true,
+        })
+      : Animated.parallel([
+          Animated.timing(opacidad, {
+            toValue: 1,
+            duration: duracion.normal,
+            easing: curva.entrada,
+            useNativeDriver: true,
+          }),
+          Animated.spring(desplazamiento, {
+            toValue: 0,
+            stiffness: resorte.indicador.stiffness,
+            damping: resorte.indicador.damping,
+            mass: resorte.indicador.mass,
+            useNativeDriver: true,
+          }),
+        ]);
+    animacion.start();
+    return () => animacion.stop();
+  }, [reducido, opacidad, desplazamiento]);
+
   return (
-    <Pressable
-      onPress={onPress}
-      style={[s.chip, activo && s.chipActivo]}
-      accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
+    <Animated.View
+      pointerEvents="box-none"
+      style={[style, { opacity: opacidad, transform: [{ translateY: desplazamiento }] }]}
     >
-      {color && <View style={[s.chipPunto, { backgroundColor: color }, activo && s.chipPuntoActivo]} />}
-      <Text style={[s.chipTexto, activo && s.chipTextoActivo]} numberOfLines={1}>
-        {texto}
-      </Text>
-    </Pressable>
+      {children}
+    </Animated.View>
   );
 }
 
@@ -194,134 +249,93 @@ function TarjetaLugar({
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
 
   return (
-    <View style={s.tarjeta}>
+    <Tarjeta variante="clay" alta padding={espacio.sm} style={s.tarjeta}>
       <View style={s.tarjetaFila}>
-        {lugar.foto_portada_url ? (
-          <Image source={{ uri: lugar.foto_portada_url }} style={s.foto} resizeMode="cover" />
-        ) : (
-          <View style={[s.foto, s.sinFoto]}>
-            <MaterialCommunityIcons name="image-outline" size={28} color={colores.textoSuave} />
-          </View>
-        )}
+        <ImagenConFondo
+          uri={lugar.foto_portada_url}
+          radio={radios.m}
+          style={s.foto}
+          iconoVacio="image-outline"
+        />
         <View style={s.tarjetaTextos}>
-          <Text style={s.nombre} numberOfLines={2}>
+          <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
             {lugar.nombre}
           </Text>
           {categoria && (
             <View style={s.filaCategoria}>
-              <View style={[s.punto, { backgroundColor: color }]} />
-              <Text style={s.categoria}>{categoria}</Text>
+              <Teselado color={color} tamano={14} />
+              <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
+                {categoria}
+              </Text>
             </View>
           )}
           {ubicacion !== '' && (
-            <Text style={s.suave} numberOfLines={1}>
+            <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
               {ubicacion}
             </Text>
           )}
-          {!lugar.publicado && <Text style={s.borrador}>Borrador</Text>}
+          {!lugar.publicado && <Insignia variante="borrador" texto="Borrador" />}
         </View>
-        <Pressable onPress={onCerrar} hitSlop={10} accessibilityRole="button" accessibilityLabel="Cerrar">
-          <MaterialCommunityIcons name="close" size={22} color={colores.textoSuave} />
-        </Pressable>
+        <BotonIcono icono="close" etiqueta="Cerrar" variante="plano" onPress={onCerrar} />
       </View>
 
       <View style={s.acciones}>
-        <Pressable style={[s.accion, s.accionPrincipal]} onPress={onAbrir} accessibilityRole="button">
-          <Text style={s.accionPrincipalTexto}>Ver detalle</Text>
-        </Pressable>
-        <Pressable
-          style={s.accion}
+        <Boton titulo="Ver detalle" variante="primario" compacto onPress={onAbrir} style={s.accion} />
+        <Boton
+          titulo="Cómo llegar"
+          variante="secundario"
+          icono="walk"
+          compacto
           onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
-          accessibilityRole="button"
-        >
-          <MaterialCommunityIcons name="walk" size={18} color={colores.primario} />
-          <Text style={s.accionTexto}>Cómo llegar</Text>
-        </Pressable>
+          style={s.accion}
+        />
       </View>
-    </View>
+    </Tarjeta>
   );
 }
 
+// Espacio que dejan los filtros: la sombra del cristal necesita aire dentro del scroll
+// horizontal (que recorta), así que el scroll sube lo mismo que se le suma de relleno.
+const FILTROS_AIRE = espacio.s;
+const DESPLAZAMIENTO_ENTRADA = 24;
+
 const s = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
-  filtros: { position: 'absolute', top: 0, left: 0, right: 0, flexGrow: 0 },
-  filtrosContenido: { padding: espacio.m, paddingBottom: espacio.s, gap: espacio.s },
-  chip: {
-    flexDirection: 'row',
+  filtros: { position: 'absolute', left: 0, right: 0, flexGrow: 0, zIndex: zIndex.controles },
+  filtrosContenido: {
+    paddingHorizontal: MARGEN_PANTALLA,
+    paddingVertical: FILTROS_AIRE,
+    gap: espacio.s,
     alignItems: 'center',
-    gap: espacio.xs + 2,
-    backgroundColor: colores.superficie,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colores.borde,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    elevation: 2,
-    shadowColor: '#000000',
-    shadowOpacity: 0.12,
-    shadowRadius: 3,
-    shadowOffset: { width: 0, height: 1 },
   },
-  chipActivo: { backgroundColor: colores.primario, borderColor: colores.primario },
-  chipPunto: { width: 10, height: 10, borderRadius: 5 },
-  chipPuntoActivo: { borderWidth: 1.5, borderColor: colores.primarioTexto },
-  chipTexto: { color: colores.texto, fontWeight: '600' },
-  chipTextoActivo: { color: colores.primarioTexto },
+  // `bottom` (sobre la barra flotante) se calcula con useEspacioBarra en el render.
   aviso: {
     position: 'absolute',
-    left: espacio.m,
-    right: espacio.m,
-    bottom: espacio.m,
+    left: MARGEN_PANTALLA,
+    right: MARGEN_PANTALLA,
+    zIndex: zIndex.tarjeta,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: espacio.s,
-    backgroundColor: colores.superficie,
-    borderRadius: radio,
     padding: espacio.m,
   },
   avisoTexto: { color: colores.textoSuave },
-  avisoError: { flexDirection: 'column', backgroundColor: '#FCEDEC' },
-  avisoErrorTexto: { color: colores.error, textAlign: 'center' },
-  avisoReintentar: { color: colores.error, fontWeight: '700' },
-  tarjeta: {
+  // EstadoError compacto ya trae su propio relleno.
+  avisoError: { padding: 0 },
+  tarjetaAncla: {
     position: 'absolute',
-    left: espacio.m,
-    right: espacio.m,
-    bottom: espacio.m,
-    backgroundColor: colores.superficie,
-    borderRadius: radio,
-    padding: espacio.m,
-    gap: espacio.m,
-    elevation: 6,
-    shadowColor: '#000000',
-    shadowOpacity: 0.18,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 3 },
+    left: MARGEN_PANTALLA,
+    right: MARGEN_PANTALLA,
+    zIndex: zIndex.tarjeta,
   },
-  tarjetaFila: { flexDirection: 'row', gap: espacio.m, alignItems: 'flex-start' },
-  foto: { width: 72, height: 72, borderRadius: radio - 4 },
-  sinFoto: { alignItems: 'center', justifyContent: 'center', backgroundColor: colores.borde },
-  tarjetaTextos: { flex: 1, gap: 2 },
-  nombre: { fontSize: 17, fontWeight: '700', color: colores.texto },
-  filaCategoria: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs + 2 },
-  punto: { width: 10, height: 10, borderRadius: 5 },
-  categoria: { color: colores.texto, fontWeight: '600' },
-  suave: { color: colores.textoSuave },
-  borrador: { color: colores.textoSuave, fontStyle: 'italic' },
+  tarjeta: { gap: espacio.sm },
+  tarjetaFila: { flexDirection: 'row', gap: espacio.sm, alignItems: 'flex-start' },
+  foto: { width: 72, height: 72 },
+  tarjetaTextos: { flex: 1, gap: espacio.xs },
+  nombre: { color: colores.texto },
+  filaCategoria: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
+  suave: { color: colores.textoSuave, flexShrink: 1 },
   acciones: { flexDirection: 'row', gap: espacio.s },
-  accion: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: espacio.xs,
-    borderRadius: radio,
-    borderWidth: 1,
-    borderColor: colores.primario,
-    paddingVertical: 10,
-  },
-  accionPrincipal: { backgroundColor: colores.primario },
-  accionPrincipalTexto: { color: colores.primarioTexto, fontWeight: '700', fontSize: 15 },
-  accionTexto: { color: colores.primario, fontWeight: '700', fontSize: 15 },
+  accion: { flex: 1 },
 });

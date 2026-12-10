@@ -1,0 +1,118 @@
+// Chip de filtro: píldora de 40 dp con objetivo táctil de 48 dp (hitSlop vertical de 4).
+// Inactivo: plano (o cristal claro sobre el mapa). Activo: arcilla pequeña índigo. La
+// transición cruza dos capas con `opacity` (no se anima `backgroundColor`).
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { useEffect, useRef } from 'react';
+import { Animated, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+
+import { Presionable } from '../animaciones/Presionable';
+import { colores } from '../tokens/colores';
+import { alturas, espacio, radios } from '../tokens/espaciado';
+import { duracion } from '../tokens/movimiento';
+import { arcilla, cristal } from '../tokens/sombras';
+import { escalaFuenteMax, tipografia } from '../tokens/tipografia';
+import { Teselado } from './Teselado';
+import type { NombreIcono } from './tipos';
+
+export type ChipProps = {
+  texto: string;
+  activo: boolean;
+  onPress: () => void;
+  icono?: NombreIcono;
+  // Color de la categoría (base de datos): se muestra como teselado de 14 dp.
+  colorCategoria?: string | null;
+  // Cristal claro para flotar sobre el mapa.
+  sobreMapa?: boolean;
+  style?: StyleProp<ViewStyle>;
+};
+
+const HIT_SLOP = { top: 4, bottom: 4 };
+
+export function Chip({
+  texto,
+  activo,
+  onPress,
+  icono,
+  colorCategoria,
+  sobreMapa = false,
+  style,
+}: ChipProps) {
+  // Capa activa: su opacidad sigue a `activo` con un fundido corto.
+  const capaActiva = useRef(new Animated.Value(activo ? 1 : 0)).current;
+
+  useEffect(() => {
+    const animacion = Animated.timing(capaActiva, {
+      toValue: activo ? 1 : 0,
+      duration: duracion.rapida,
+      useNativeDriver: true,
+    });
+    animacion.start();
+    return () => animacion.stop();
+  }, [activo, capaActiva]);
+
+  const materialInactivo: ViewStyle = sobreMapa
+    ? cristal.claro
+    : { backgroundColor: colores.superficie, borderWidth: 1, borderColor: colores.borde };
+
+  const contenido = (colorTexto: string) => (
+    <View style={estilos.contenido}>
+      {colorCategoria !== undefined ? (
+        <Teselado color={colorCategoria} tamano={14} />
+      ) : null}
+      {icono ? <MaterialCommunityIcons name={icono} size={16} color={colorTexto} /> : null}
+      <Text
+        numberOfLines={1}
+        style={[tipografia.etiqueta, { color: colorTexto }]}
+        maxFontSizeMultiplier={escalaFuenteMax.control}
+      >
+        {texto}
+      </Text>
+    </View>
+  );
+
+  return (
+    <Presionable
+      onPress={onPress}
+      hitSlop={HIT_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={texto}
+      accessibilityState={{ selected: activo }}
+      style={[{ minHeight: alturas.chip, borderRadius: radios.pill }, style]}
+      estiloInterior={{ minHeight: alturas.chip, borderRadius: radios.pill }}
+    >
+      {/* Capa inactiva: define el tamaño del chip. */}
+      <View style={[estilos.capa, materialInactivo, { borderRadius: radios.pill }]}>
+        {contenido(colores.texto)}
+      </View>
+
+      {/* Capa activa: encima, ocupa lo mismo y entra con opacidad. */}
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[
+          StyleSheet.absoluteFill,
+          estilos.capa,
+          arcilla.suave,
+          { backgroundColor: colores.primario, borderRadius: radios.pill, opacity: capaActiva },
+        ]}
+      >
+        {contenido(colores.textoSobreOscuro)}
+      </Animated.View>
+    </Presionable>
+  );
+}
+
+const estilos = StyleSheet.create({
+  capa: {
+    minHeight: alturas.chip,
+    paddingHorizontal: 14,
+    justifyContent: 'center',
+  },
+  contenido: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: espacio.s,
+  },
+});

@@ -1,8 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text } from 'react-native';
-import { Boton, Campo, MensajeError, Pantalla, estilos } from '@/componentes/Formulario';
+import { StyleSheet } from 'react-native';
+import { BloqueMarca } from '@/componentes/BloqueMarca';
+import { Boton, Campo, MensajeError, Pantalla } from '@/componentes/Formulario';
 import { api } from '@/lib/supabase';
+import { Aparecer } from '@/ui/animaciones';
+import { espacio } from '@/ui/tokens';
 
 export default function IniciarSesion() {
   const [correo, setCorreo] = useState('');
@@ -29,35 +32,52 @@ export default function IniciarSesion() {
 
   return (
     <Pantalla>
-      <Text style={estilos.titulo}>Guía del campus</Text>
-      <Text style={estilos.subtitulo}>Inicia sesión para recorrer la UPIIT</Text>
+      <Aparecer indice={0}>
+        <BloqueMarca titulo="Guía UPIIT" subtitulo="Inicia sesión para recorrer la UPIIT" />
+      </Aparecer>
 
-      <Campo
-        etiqueta="Correo"
-        value={correo}
-        onChangeText={setCorreo}
-        autoCapitalize="none"
-        autoComplete="email"
-        keyboardType="email-address"
-        placeholder="tucorreo@ejemplo.com"
-        returnKeyType="next"
-      />
-      <Campo
-        etiqueta="Contraseña"
-        value={contrasena}
-        onChangeText={setContrasena}
-        secureTextEntry
-        autoComplete="current-password"
-        placeholder="Tu contraseña"
-        returnKeyType="go"
-        onSubmitEditing={entrar}
-      />
+      <Aparecer indice={1}>
+        <Campo
+          etiqueta="Correo"
+          value={correo}
+          onChangeText={setCorreo}
+          autoCapitalize="none"
+          autoComplete="email"
+          keyboardType="email-address"
+          placeholder="tucorreo@ejemplo.com"
+          returnKeyType="next"
+        />
+      </Aparecer>
+      <Aparecer indice={2}>
+        <Campo
+          etiqueta="Contraseña"
+          value={contrasena}
+          onChangeText={setContrasena}
+          secureTextEntry
+          autoComplete="current-password"
+          placeholder="Tu contraseña"
+          returnKeyType="go"
+          onSubmitEditing={entrar}
+        />
+      </Aparecer>
 
-      <MensajeError mensaje={error} />
-      <Boton titulo="Entrar" onPress={entrar} cargando={cargando} />
+      <Aparecer indice={3} style={estilos.grupo}>
+        <MensajeError mensaje={error} />
+        <Boton titulo="Entrar" onPress={entrar} cargando={cargando} />
+      </Aparecer>
 
-      <Boton titulo="Crear una cuenta" variante="texto" onPress={() => router.push('/registro')} />
-      <Boton titulo="Olvidé mi contraseña" variante="texto" onPress={() => router.push('/recuperar')} />
+      <Aparecer indice={4}>
+        <Boton titulo="Crear una cuenta" variante="texto" onPress={() => router.push('/registro')} />
+        <Boton
+          titulo="Olvidé mi contraseña"
+          variante="texto"
+          onPress={() => router.push('/recuperar')}
+        />
+      </Aparecer>
     </Pantalla>
   );
 }
+
+const estilos = StyleSheet.create({
+  grupo: { gap: espacio.m },
+});

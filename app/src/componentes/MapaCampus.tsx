@@ -1,12 +1,14 @@
 // Mapa del campus para Android e iOS (react-native-maps).
 // En la web, Metro usa MapaCampus.web.tsx porque react-native-maps no funciona en el navegador.
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import * as Location from 'expo-location';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, StyleSheet, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { CENTRO_CAMPUS, type PropsMapaCampus } from '@/lib/campus';
-import { colores, espacio } from './tema';
+import { BotonIcono } from '@/ui/componentes';
+import { useEspacioBarra } from '@/ui/hooks';
+import { alturas, colores, espacio, MARGEN_PANTALLA, radios, zIndex } from '@/ui/tokens';
 
 const REGION_INICIAL = {
   latitude: CENTRO_CAMPUS.latitud,
@@ -15,15 +17,31 @@ const REGION_INICIAL = {
   longitudeDelta: 0.004,
 };
 
-// Espacio que se deja libre al encuadrar los lugares: arriba los filtros, abajo la tarjeta.
-const MARGEN_ENCUADRE = { top: 90, right: 40, bottom: 220, left: 40 };
+// Los filtros de categoría (mapa.tsx) miden lo que un chip; los botones del mapa van debajo.
+const ALTO_FILA_FILTROS = alturas.chip;
+// Alto estimado de la tarjeta del lugar elegido (arcilla alta con foto de 72 dp y botones).
+const ALTO_ESTIMADO_TARJETA = 170;
 
 export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: PropsMapaCampus) {
   const mapa = useRef<MapView>(null);
   const [listo, setListo] = useState(false);
   const [conUbicacion, setConUbicacion] = useState(false);
   const [buscandoUbicacion, setBuscandoUbicacion] = useState(false);
+  // Vista satelital: 'hybrid' es la imagen satelital con calles y nombres.
+  const [satelital, setSatelital] = useState(false);
   const yaEncuadrado = useRef(false);
+
+  // Espacio libre al encuadrar y posición de los botones, a partir de los insets del sistema.
+  const { top } = useSafeAreaInsets();
+  const { anclaSobreBarra } = useEspacioBarra();
+  const topControles = top + espacio.sm + ALTO_FILA_FILTROS + espacio.sm;
+  // Arriba los filtros, abajo la tarjeta del lugar elegido sobre la barra de pestañas.
+  const margenEncuadre = {
+    top: topControles,
+    right: 40,
+    bottom: anclaSobreBarra + ALTO_ESTIMADO_TARJETA,
+    left: 40,
+  };
 
   // Si el permiso de ubicación ya estaba concedido, se muestra el punto azul sin preguntar.
   useEffect(() => {
@@ -46,7 +64,7 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
     }
     mapa.current?.fitToCoordinates(
       lugares.map((l) => ({ latitude: l.latitud, longitude: l.longitud })),
-      { edgePadding: MARGEN_ENCUADRE, animated: true },
+      { edgePadding: margenEncuadre, animated: true },
     );
   }, [listo, lugares, seleccionadoId]);
 
@@ -96,6 +114,7 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
         ref={mapa}
         style={StyleSheet.absoluteFill}
         initialRegion={REGION_INICIAL}
+        mapType={satelital ? 'hybrid' : 'standard'}
         onMapReady={() => setListo(true)}
         showsUserLocation={conUbicacion}
         showsMyLocationButton={false}
@@ -125,38 +144,48 @@ export function MapaCampus({ lugares, colorDe, seleccionadoId, onSeleccionar }: 
         })}
       </MapView>
 
-      <Pressable
-        style={s.botonUbicacion}
-        onPress={() => void irAMiUbicacion()}
-        accessibilityRole="button"
-        accessibilityLabel="Ir a mi ubicación"
-        disabled={buscandoUbicacion}
-      >
-        {buscandoUbicacion ? (
-          <ActivityIndicator color={colores.primario} />
-        ) : (
-          <MaterialCommunityIcons name="crosshairs-gps" size={24} color={colores.primario} />
-        )}
-      </Pressable>
+      <View style={[s.controles, { top: topControles }]}>
+        <View style={s.botonUbicacion}>
+          <BotonIcono
+            icono="crosshairs-gps"
+            etiqueta="Ir a mi ubicación"
+            variante="cristalClaro"
+            deshabilitado={buscandoUbicacion}
+            onPress={() => void irAMiUbicacion()}
+          />
+          {buscandoUbicacion && (
+            <View style={s.buscandoUbicacion} pointerEvents="none">
+              <ActivityIndicator color={colores.primario} />
+            </View>
+          )}
+        </View>
+
+        <BotonIcono
+          icono={satelital ? 'map-outline' : 'satellite-variant'}
+          etiqueta={satelital ? 'Ver mapa normal' : 'Ver mapa satelital'}
+          variante="cristalClaro"
+          onPress={() => setSatelital((v) => !v)}
+        />
+      </View>
     </View>
   );
 }
 
 const s = StyleSheet.create({
-  botonUbicacion: {
+  // Botones de ubicación y satelital: columna a la derecha, justo debajo de los filtros.
+  controles: {
     position: 'absolute',
-    right: espacio.m,
-    top: 72,
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    right: MARGEN_PANTALLA,
+    gap: espacio.s,
+    zIndex: zIndex.controles,
+  },
+  botonUbicacion: { width: alturas.controlCompacto, height: alturas.controlCompacto },
+  // Cubre el botón mientras se busca la ubicación (reemplaza el ícono por el indicador).
+  buscandoUbicacion: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radios.pill,
     backgroundColor: colores.superficie,
     alignItems: 'center',
     justifyContent: 'center',
-    elevation: 4,
-    shadowColor: '#000000',
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    shadowOffset: { width: 0, height: 2 },
   },
 });

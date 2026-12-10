@@ -1,10 +1,28 @@
 // Detalle de un evento abierto desde la lista de próximos eventos del perfil.
+import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { EventoConLugar } from '@guia/compartido';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { Boton } from '@/componentes/Formulario';
-import { colores, espacio, radio } from '@/componentes/tema';
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import {
+  BotonIcono,
+  Esqueleto,
+  EstadoError,
+  EstadoVacio,
+  ImagenConFondo,
+  Insignia,
+  Lienzo,
+  type NombreIcono,
+} from '@/ui/componentes';
+import { useEspacioDock } from '@/ui/hooks';
+import {
+  colores,
+  espacio,
+  MARGEN_PANTALLA,
+  numerosTabulares,
+  radios,
+  tipografia,
+} from '@/ui/tokens';
 import { api } from '@/lib/supabase';
 
 function formatearFechaHora(iso: string): string {
@@ -22,6 +40,9 @@ function formatearFechaHora(iso: string): string {
 
 export default function DetalleEvento() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const router = useRouter();
+  const { width } = useWindowDimensions();
+  const espacioDock = useEspacioDock();
   const [evento, setEvento] = useState<EventoConLugar | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
@@ -54,68 +75,172 @@ export default function DetalleEvento() {
     };
   }, [id]);
 
+  // Con imagen, la cabecera es transparente sobre ella (regresar de cristal); sin imagen
+  // es plana. En los dos casos el título va en el cuerpo, no en la cabecera.
+  const hayImagen = Boolean(evento?.imagen_url);
+
   return (
-    <View style={s.pantalla}>
-      <Stack.Screen options={{ title: evento?.titulo ?? 'Evento' }} />
+    <Lienzo>
+      <Stack.Screen
+        options={{
+          title: evento?.titulo ?? 'Evento',
+          headerTitle: '',
+          headerTransparent: hayImagen,
+          headerShadowVisible: false,
+          headerLeft: hayImagen
+            ? ({ canGoBack }) =>
+                canGoBack ? (
+                  <BotonIcono
+                    icono="arrow-left"
+                    etiqueta="Regresar"
+                    variante="cristalClaro"
+                    onPress={() => router.back()}
+                  />
+                ) : null
+            : undefined,
+        }}
+      />
 
       {evento === undefined ? (
-        <View style={s.centro}>
-          <ActivityIndicator color={colores.primario} />
-        </View>
+        <EsqueletoEvento />
       ) : evento === null ? (
-        <View style={s.centro}>
-          {error ? <Text style={s.error}>{error}</Text> : <Text style={s.texto}>Este evento ya no está disponible.</Text>}
-          {error ? <Boton titulo="Reintentar" variante="texto" onPress={() => void cargar()} /> : null}
-        </View>
+        error ? (
+          <EstadoError mensaje={error} onReintentar={() => void cargar()} />
+        ) : (
+          <EstadoVacio titulo="Este evento ya no está disponible." />
+        )
       ) : (
-        <ScrollView contentContainerStyle={s.contenido}>
+        <ScrollView contentContainerStyle={{ paddingBottom: espacioDock + espacio.m }}>
           {evento.imagen_url ? (
-            <Image source={{ uri: evento.imagen_url }} style={s.imagen} accessibilityLabel={`Imagen de ${evento.titulo}`} />
+            <ImagenConFondo
+              uri={evento.imagen_url}
+              accessibilityLabel={`Imagen de ${evento.titulo}`}
+              style={{ width, height: ALTO_IMAGEN }}
+            />
           ) : null}
 
-          <View style={s.cuerpo}>
-            {!evento.publicado ? <Text style={s.borrador}>Borrador</Text> : null}
-            <Text style={s.titulo}>{evento.titulo}</Text>
+          <View style={[s.hoja, hayImagen && s.hojaSobreImagen]}>
+            <View style={s.cuerpo}>
+              <View style={s.encabezado}>
+                {!evento.publicado ? <Insignia variante="borrador" texto="Borrador" /> : null}
+                <Text accessibilityRole="header" style={[tipografia.titulo, s.titulo]}>
+                  {evento.titulo}
+                </Text>
+              </View>
 
-            <View style={s.dato}>
-              <Text style={s.etiqueta}>Inicio</Text>
-              <Text style={s.valor}>{formatearFechaHora(evento.inicio)}</Text>
+              <View style={s.datos}>
+                <Dato icono="calendar-start" etiqueta="Inicio" valor={formatearFechaHora(evento.inicio)} />
+                {evento.fin ? (
+                  <Dato icono="calendar-end" etiqueta="Fin" valor={formatearFechaHora(evento.fin)} />
+                ) : null}
+                {evento.lugar ? (
+                  <Dato icono="map-marker" etiqueta="Lugar" valor={evento.lugar.nombre} />
+                ) : null}
+              </View>
+
+              <View style={s.descripcionBloque}>
+                <Text accessibilityRole="header" style={[tipografia.subtitulo, s.subtitulo]}>
+                  Descripción
+                </Text>
+                <Text style={[tipografia.cuerpo, s.descripcion]}>
+                  {evento.descripcion || 'No hay una descripción disponible.'}
+                </Text>
+              </View>
             </View>
-            {evento.fin ? (
-              <View style={s.dato}>
-                <Text style={s.etiqueta}>Fin</Text>
-                <Text style={s.valor}>{formatearFechaHora(evento.fin)}</Text>
-              </View>
-            ) : null}
-            {evento.lugar ? (
-              <View style={s.dato}>
-                <Text style={s.etiqueta}>Lugar</Text>
-                <Text style={s.valor}>{evento.lugar.nombre}</Text>
-              </View>
-            ) : null}
-
-            <Text style={s.subtitulo}>Descripción</Text>
-            <Text style={s.descripcion}>{evento.descripcion || 'No hay una descripción disponible.'}</Text>
           </View>
         </ScrollView>
       )}
+    </Lienzo>
+  );
+}
+
+// Fila de dato: mosaico de ícono guinda suave, rótulo en mayúscula inicial y valor.
+function Dato({ icono, etiqueta, valor }: { icono: NombreIcono; etiqueta: string; valor: string }) {
+  return (
+    <View accessible accessibilityLabel={`${etiqueta}: ${valor}`} style={s.dato}>
+      <View style={s.mosaico}>
+        <MaterialCommunityIcons name={icono} size={22} color={colores.secundario} />
+      </View>
+      <View style={s.datoTextos}>
+        <Text style={[tipografia.etiqueta, s.etiqueta]}>{etiqueta}</Text>
+        <Text style={[tipografia.cuerpo, numerosTabulares, s.valor]}>{valor}</Text>
+      </View>
     </View>
   );
 }
 
+// Espera con la forma del detalle: título, tres datos y descripción.
+function EsqueletoEvento() {
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Cargando evento"
+      style={s.hoja}
+    >
+      <View style={s.cuerpo}>
+        <Esqueleto ancho="75%" alto={26} />
+        <View style={s.datos}>
+          {[0, 1, 2].map((i) => (
+            <View key={i} style={s.dato}>
+              <Esqueleto ancho={ALTO_MOSAICO} alto={ALTO_MOSAICO} radio={radios.m} />
+              <View style={s.datoTextos}>
+                <Esqueleto ancho="25%" alto={14} />
+                <Esqueleto ancho="70%" alto={16} />
+              </View>
+            </View>
+          ))}
+        </View>
+        <View style={s.descripcionBloque}>
+          <Esqueleto alto={16} />
+          <Esqueleto ancho="60%" alto={16} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+const ALTO_IMAGEN = 260;
+const SOLAPE_HOJA = 24;
+const ALTO_MOSAICO = 40;
+// En tabletas el contenido se centra y no se estira.
+const ANCHO_MAX_CONTENIDO = 560;
+
 const s = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  centro: { flex: 1, justifyContent: 'center', alignItems: 'center', padding: espacio.l, gap: espacio.s },
-  contenido: { paddingBottom: espacio.xl },
-  imagen: { width: '100%', height: 240, backgroundColor: colores.borde },
-  cuerpo: { padding: espacio.l, gap: espacio.m },
-  borrador: { color: colores.primario, fontWeight: '700', alignSelf: 'flex-start', backgroundColor: colores.superficie, paddingHorizontal: espacio.s, paddingVertical: espacio.xs, borderRadius: radio },
-  titulo: { color: colores.texto, fontSize: 26, fontWeight: '700' },
-  dato: { gap: espacio.xs },
-  etiqueta: { color: colores.textoSuave, fontSize: 13, fontWeight: '700', textTransform: 'uppercase' },
-  valor: { color: colores.texto, fontSize: 16 },
-  subtitulo: { color: colores.texto, fontSize: 18, fontWeight: '700', marginTop: espacio.s },
-  descripcion: { color: colores.texto, fontSize: 16, lineHeight: 24 },
-  texto: { color: colores.textoSuave, textAlign: 'center' },
-  error: { color: colores.error, textAlign: 'center' },
+  hoja: {
+    paddingTop: espacio.s,
+    paddingHorizontal: MARGEN_PANTALLA,
+  },
+  // Con imagen, la hoja sube sobre ella igual que en el detalle de lugar.
+  hojaSobreImagen: {
+    marginTop: -SOLAPE_HOJA,
+    backgroundColor: colores.fondo,
+    borderTopLeftRadius: radios.xl,
+    borderTopRightRadius: radios.xl,
+    paddingTop: espacio.l,
+  },
+  cuerpo: {
+    width: '100%',
+    maxWidth: ANCHO_MAX_CONTENIDO,
+    alignSelf: 'center',
+    gap: espacio.l,
+  },
+  encabezado: { gap: espacio.s },
+  titulo: { color: colores.texto },
+  datos: { gap: espacio.m },
+  dato: { flexDirection: 'row', alignItems: 'center', gap: espacio.sm },
+  mosaico: {
+    width: ALTO_MOSAICO,
+    height: ALTO_MOSAICO,
+    borderRadius: radios.m,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colores.secundarioClaro,
+  },
+  datoTextos: { flex: 1, gap: espacio.xxs },
+  etiqueta: { color: colores.textoSuave },
+  valor: { color: colores.texto },
+  descripcionBloque: { gap: espacio.s },
+  subtitulo: { color: colores.texto },
+  descripcion: { color: colores.texto },
 });

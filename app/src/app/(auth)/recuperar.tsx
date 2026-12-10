@@ -1,9 +1,12 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Text } from 'react-native';
-import { Boton, Campo, MensajeError, Pantalla, estilos } from '@/componentes/Formulario';
-import { colores } from '@/componentes/tema';
+import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StyleSheet, Text, View } from 'react-native';
+import { BloqueMarca } from '@/componentes/BloqueMarca';
+import { Boton, Campo, MensajeError, Pantalla } from '@/componentes/Formulario';
 import { api } from '@/lib/supabase';
+import { Aparecer } from '@/ui/animaciones';
+import { colores, espacio, radios, tipografia } from '@/ui/tokens';
 
 export default function Recuperar() {
   const [correo, setCorreo] = useState('');
@@ -32,21 +35,49 @@ export default function Recuperar() {
 
   return (
     <Pantalla>
-      <Text style={estilos.titulo}>Recuperar contraseña</Text>
+      <Aparecer indice={0}>
+        <BloqueMarca
+          titulo="Recuperar contraseña"
+          subtitulo={enviado ? undefined : 'Te enviaremos un enlace a tu correo'}
+        />
+      </Aparecer>
       {enviado ? (
-        <Text style={[estilos.subtitulo, { color: colores.exito }]}>
-          Si existe una cuenta con ese correo, te llegará un enlace para crear una contraseña nueva.
-        </Text>
+        <Aparecer indice={1}>
+          <View style={estilos.exito} accessibilityLiveRegion="polite">
+            <MaterialCommunityIcons name="check-circle-outline" size={20} color={colores.exito} />
+            <Text style={estilos.exitoTexto}>
+              Si existe una cuenta con ese correo, te llegará un enlace para crear una contraseña nueva.
+            </Text>
+          </View>
+        </Aparecer>
       ) : (
         <>
-          <Text style={estilos.subtitulo}>Te enviaremos un enlace a tu correo</Text>
-          <Campo etiqueta="Correo" value={correo} onChangeText={setCorreo} autoCapitalize="none"
-            autoComplete="email" keyboardType="email-address" onSubmitEditing={enviar} />
-          <MensajeError mensaje={error} />
-          <Boton titulo="Enviar enlace" onPress={enviar} cargando={cargando} />
+          <Aparecer indice={1}>
+            <Campo etiqueta="Correo" value={correo} onChangeText={setCorreo} autoCapitalize="none"
+              autoComplete="email" keyboardType="email-address" onSubmitEditing={enviar} />
+          </Aparecer>
+          <Aparecer indice={2} style={estilos.grupo}>
+            <MensajeError mensaje={error} />
+            <Boton titulo="Enviar enlace" onPress={enviar} cargando={cargando} />
+          </Aparecer>
         </>
       )}
-      <Boton titulo="Volver" variante="texto" onPress={() => router.back()} />
+      <Aparecer indice={3}>
+        <Boton titulo="Volver" variante="texto" onPress={() => router.back()} />
+      </Aparecer>
     </Pantalla>
   );
 }
+
+const estilos = StyleSheet.create({
+  grupo: { gap: espacio.m },
+  exito: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: espacio.s,
+    backgroundColor: colores.exitoClaro,
+    padding: espacio.sm,
+    borderRadius: radios.m,
+  },
+  exitoTexto: { ...tipografia.cuerpoChico, flex: 1, color: colores.exito },
+});

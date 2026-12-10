@@ -6,21 +6,40 @@ import * as Location from 'expo-location';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
-  Image,
   Platform,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
   View,
 } from 'react-native';
-import { Boton, MensajeError } from '@/componentes/Formulario';
-import { colores, espacio, radio } from '@/componentes/tema';
 import { useSesion } from '@/contexto/Sesion';
+import {
+  BarraAcciones,
+  ALTURA_BARRA_ACCIONES,
+  Boton,
+  BotonCorazon,
+  BotonIcono,
+  Cristal,
+  Esqueleto,
+  EstadoError,
+  EstadoVacio,
+  ImagenConFondo,
+  Insignia,
+  Lienzo,
+  Tarjeta,
+  Teselado,
+} from '@/ui/componentes';
+import { useEspacioDock } from '@/ui/hooks';
+import {
+  colores,
+  espacio,
+  MARGEN_PANTALLA,
+  radios,
+  tipografia,
+} from '@/ui/tokens';
 import { api } from '@/lib/supabase';
 
 const ORIGENES = ['catalogo', 'qr', 'mapa', 'ar'] as const;
@@ -158,173 +177,270 @@ export default function DetalleLugar() {
 
   const imagenes = lugar ? armarImagenes(lugar) : [];
   const ubicacion = lugar ? [lugar.edificio, lugar.piso].filter(Boolean).join(' · ') : '';
+  const espacioDock = useEspacioDock();
 
   return (
-    <View style={s.pantalla}>
-      <Stack.Screen options={{ title: lugar?.nombre ?? 'Lugar' }} />
+    <Lienzo>
+      {/* Cabecera transparente sobre la galería: regresar y favorito de cristal. El nombre
+          va en el cuerpo, así que el título visible de la cabecera queda vacío. */}
+      <Stack.Screen
+        options={{
+          title: lugar?.nombre ?? 'Lugar',
+          headerTitle: '',
+          headerTransparent: true,
+          headerShadowVisible: false,
+          headerLeft: ({ canGoBack }) =>
+            canGoBack ? (
+              <BotonIcono
+                icono="arrow-left"
+                etiqueta="Regresar"
+                variante="cristalClaro"
+                onPress={() => router.back()}
+              />
+            ) : null,
+          headerRight: lugar
+            ? () => <BotonCorazon esFavorito={esFavorito} onPress={() => void alternarFavorito()} />
+            : undefined,
+        }}
+      />
 
       {error && lugar === undefined ? (
-        <View style={s.centro}>
-          <MensajeError mensaje={error} />
-          <Boton titulo="Reintentar" variante="texto" onPress={() => void cargar()} />
-        </View>
+        <EstadoError mensaje={error} onReintentar={() => void cargar()} />
       ) : lugar === undefined ? (
-        <View style={s.centro}>
-          <ActivityIndicator color={colores.primario} />
-        </View>
+        <EsqueletoLugar />
       ) : lugar === null ? (
-        <View style={s.centro}>
-          <Text style={s.mensaje}>Este lugar ya no está disponible.</Text>
-        </View>
+        <EstadoVacio
+          titulo="Este lugar ya no está disponible."
+          accion={router.canGoBack() ? { titulo: 'Volver', onPress: () => router.back() } : undefined}
+        />
       ) : (
-        <ScrollView contentContainerStyle={s.contenido}>
-          <View>
-            {imagenes.length > 0 ? (
-              <FlatList
-                data={imagenes}
-                keyExtractor={(url) => url}
-                horizontal
-                pagingEnabled
-                showsHorizontalScrollIndicator={false}
-                onMomentumScrollEnd={(e) =>
-                  setFotoActual(Math.round(e.nativeEvent.contentOffset.x / width))
-                }
-                renderItem={({ item }) => (
-                  <Image
-                    source={{ uri: item }}
-                    style={{ width, height: ALTO_GALERIA }}
-                    resizeMode="cover"
-                  />
-                )}
-              />
-            ) : (
-              <View style={[s.sinFoto, { width, height: ALTO_GALERIA }]}>
-                <MaterialCommunityIcons name="image-outline" size={48} color={colores.textoSuave} />
-              </View>
-            )}
-
-            {imagenes.length > 1 && (
-              <View style={s.contador}>
-                <Text style={s.contadorTexto}>
-                  {fotoActual + 1} / {imagenes.length}
-                </Text>
-              </View>
-            )}
-
-            <Pressable
-              style={s.corazon}
-              onPress={() => void alternarFavorito()}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel={esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos'}
-            >
-              <MaterialCommunityIcons
-                name={esFavorito ? 'heart' : 'heart-outline'}
-                size={26}
-                color={esFavorito ? colores.error : colores.textoSuave}
-              />
-            </Pressable>
-          </View>
-
-          <View style={s.cuerpo}>
-            <Text style={s.nombre}>{lugar.nombre}</Text>
-
-            {lugar.categoria && (
-              <View style={s.fila}>
-                <View
-                  style={[s.punto, { backgroundColor: lugar.categoria.color ?? colores.textoSuave }]}
+        <>
+          <ScrollView
+            contentContainerStyle={{
+              paddingBottom: espacioDock + ALTURA_BARRA_ACCIONES + espacio.m,
+            }}
+          >
+            <View>
+              {imagenes.length > 0 ? (
+                <FlatList
+                  data={imagenes}
+                  keyExtractor={(url) => url}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={(e) =>
+                    setFotoActual(Math.round(e.nativeEvent.contentOffset.x / width))
+                  }
+                  renderItem={({ item, index }) => (
+                    <ImagenConFondo
+                      uri={item}
+                      accessibilityLabel={`Foto ${index + 1} de ${lugar.nombre}`}
+                      style={{ width, height: ALTO_GALERIA }}
+                    />
+                  )}
                 />
-                <Text style={s.categoria}>{lugar.categoria.nombre}</Text>
-              </View>
-            )}
-
-            {ubicacion !== '' && (
-              <View style={s.fila}>
-                <MaterialCommunityIcons
-                  name="map-marker-outline"
-                  size={18}
-                  color={colores.textoSuave}
+              ) : (
+                <ImagenConFondo
+                  uri={null}
+                  iconoVacio="image-outline"
+                  style={{ width, height: ALTO_GALERIA_VACIA }}
                 />
-                <Text style={s.ubicacion}>{ubicacion}</Text>
-              </View>
-            )}
+              )}
 
-            {!lugar.publicado && <Text style={s.borrador}>Borrador: todavía no es visible para los visitantes.</Text>}
-
-            {lugar.descripcion ? (
-              <Text style={s.descripcion}>{lugar.descripcion}</Text>
-            ) : null}
-
-            <View style={s.botones}>
-              {lugar.modelo_url ? <Boton titulo="Ver en AR" onPress={abrirAR} /> : null}
-              <Boton titulo="Ver en el mapa" variante="texto" onPress={abrirMapa} />
+              {imagenes.length > 1 && (
+                <View pointerEvents="none" style={s.puntosContenedor}>
+                  <Cristal
+                    tono="oscuro"
+                    radio={radios.pill}
+                    style={s.puntos}
+                    accessible
+                    accessibilityLabel={`Foto ${fotoActual + 1} de ${imagenes.length}`}
+                  >
+                    {imagenes.map((url, i) => (
+                      <View
+                        key={url}
+                        style={[s.punto, i === fotoActual ? s.puntoActivo : s.puntoInactivo]}
+                      />
+                    ))}
+                  </Cristal>
+                </View>
+              )}
             </View>
 
-            {puede.editarContenido(perfil) && Platform.OS !== 'web' && (
-              <View style={s.herramientas}>
-                <Text style={s.herramientasTitulo}>Herramientas del equipo</Text>
-                <Text style={s.herramientasTexto}>
-                  Coordenadas actuales: {lugar.latitud}, {lugar.longitud}
-                </Text>
-                <Boton
-                  titulo="Usar mi ubicación para este lugar"
-                  variante="texto"
-                  cargando={fijandoUbicacion}
-                  onPress={() => void fijarUbicacion()}
-                />
+            {/* Hoja de contenido: sube sobre la galería. */}
+            <View style={s.hoja}>
+              <View style={s.cuerpo}>
+                <View style={s.encabezado}>
+                  <Text accessibilityRole="header" style={[tipografia.titulo, s.nombre]}>
+                    {lugar.nombre}
+                  </Text>
+
+                  {lugar.categoria && (
+                    <View style={s.fila}>
+                      <Teselado tamano={20} color={lugar.categoria.color} />
+                      <Text style={[tipografia.etiqueta, s.categoria]}>{lugar.categoria.nombre}</Text>
+                    </View>
+                  )}
+
+                  {ubicacion !== '' && (
+                    <View style={s.fila}>
+                      <MaterialCommunityIcons
+                        name="map-marker-outline"
+                        size={20}
+                        color={colores.textoSuave}
+                      />
+                      <Text style={[tipografia.etiqueta, s.ubicacion]}>{ubicacion}</Text>
+                    </View>
+                  )}
+
+                  {!lugar.publicado && (
+                    <View style={s.fila}>
+                      <Insignia variante="borrador" texto="Borrador" />
+                      <Text style={[tipografia.cuerpoChico, s.ubicacion, s.avisoBorrador]}>
+                        Todavía no es visible para los visitantes.
+                      </Text>
+                    </View>
+                  )}
+                </View>
+
+                {lugar.descripcion ? (
+                  <Text style={[tipografia.cuerpo, s.descripcion]}>{lugar.descripcion}</Text>
+                ) : null}
+
+                {puede.editarContenido(perfil) && Platform.OS !== 'web' && (
+                  <Tarjeta variante="plana" padding={espacio.m} style={s.herramientas}>
+                    <Text style={[tipografia.etiqueta, s.herramientasTitulo]}>
+                      Herramientas del equipo
+                    </Text>
+                    <Text style={[tipografia.cuerpoChico, s.ubicacion]}>
+                      Coordenadas actuales: {lugar.latitud}, {lugar.longitud}
+                    </Text>
+                    <Boton
+                      titulo="Usar mi ubicación para este lugar"
+                      variante="texto"
+                      cargando={fijandoUbicacion}
+                      onPress={() => void fijarUbicacion()}
+                      style={s.botonHerramienta}
+                    />
+                  </Tarjeta>
+                )}
               </View>
+            </View>
+          </ScrollView>
+
+          {/* Acciones fijas: "Ver en AR" solo si el lugar tiene modelo 3D. */}
+          <BarraAcciones>
+            {lugar.modelo_url ? (
+              <>
+                <Boton variante="ar" titulo="Ver en AR" onPress={abrirAR} style={s.botonFlexible} />
+                <Boton variante="secundario" titulo="Ver en el mapa" onPress={abrirMapa} />
+              </>
+            ) : (
+              <Boton
+                variante="primario"
+                titulo="Ver en el mapa"
+                onPress={abrirMapa}
+                style={s.botonFlexible}
+              />
             )}
-          </View>
-        </ScrollView>
+          </BarraAcciones>
+        </>
       )}
+    </Lienzo>
+  );
+}
+
+// Espera con la forma del detalle: galería, nombre, categoría y descripción.
+function EsqueletoLugar() {
+  const { width } = useWindowDimensions();
+
+  return (
+    <View
+      accessible
+      accessibilityRole="progressbar"
+      accessibilityLabel="Cargando lugar"
+      style={s.esqueleto}
+    >
+      <Esqueleto ancho={width} alto={ALTO_GALERIA} radio={0} />
+      <View style={s.hoja}>
+        <View style={s.cuerpo}>
+          <View style={s.encabezado}>
+            <Esqueleto ancho="70%" alto={26} />
+            <Esqueleto ancho="40%" alto={20} />
+            <Esqueleto ancho="55%" alto={20} />
+          </View>
+          <View style={s.lineasDescripcion}>
+            <Esqueleto alto={16} />
+            <Esqueleto alto={16} />
+            <Esqueleto ancho="60%" alto={16} />
+          </View>
+        </View>
+      </View>
     </View>
   );
 }
 
-const ALTO_GALERIA = 260;
+const ALTO_GALERIA = 300;
+// Sin fotos no hace falta una galería tan alta.
+const ALTO_GALERIA_VACIA = 220;
+// Cuánto sube la hoja de contenido sobre la galería.
+const SOLAPE_HOJA = 24;
+// En tabletas el contenido se centra y no se estira.
+const ANCHO_MAX_CONTENIDO = 560;
 
 const s = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  centro: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: espacio.m, gap: espacio.m },
-  mensaje: { color: colores.textoSuave, textAlign: 'center' },
-  contenido: { paddingBottom: espacio.xl },
-  sinFoto: { alignItems: 'center', justifyContent: 'center', backgroundColor: colores.borde },
-  contador: {
+  esqueleto: { flex: 1 },
+
+  puntosContenedor: {
     position: 'absolute',
-    bottom: espacio.s,
-    right: espacio.s,
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    borderRadius: 999,
-    paddingHorizontal: espacio.s + 2,
-    paddingVertical: espacio.xs,
+    left: 0,
+    right: 0,
+    bottom: SOLAPE_HOJA + espacio.sm,
+    alignItems: 'center',
   },
-  contadorTexto: { color: '#FFFFFF', fontSize: 12, fontWeight: '600' },
-  corazon: {
-    position: 'absolute',
-    top: espacio.m,
-    right: espacio.m,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 999,
-    padding: espacio.s,
+  puntos: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.s - 2,
+    paddingHorizontal: espacio.sm,
+    paddingVertical: espacio.s,
   },
-  cuerpo: { padding: espacio.m, gap: espacio.s },
-  nombre: { fontSize: 24, fontWeight: '700', color: colores.texto },
+  punto: { height: 6, borderRadius: 3 },
+  puntoActivo: { width: 18, backgroundColor: colores.textoSobreOscuro },
+  puntoInactivo: { width: 6, backgroundColor: colores.textoSuaveSobreOscuro, opacity: 0.6 },
+
+  hoja: {
+    marginTop: -SOLAPE_HOJA,
+    backgroundColor: colores.fondo,
+    borderTopLeftRadius: radios.xl,
+    borderTopRightRadius: radios.xl,
+    paddingTop: espacio.l,
+    paddingHorizontal: MARGEN_PANTALLA,
+  },
+  cuerpo: {
+    width: '100%',
+    maxWidth: ANCHO_MAX_CONTENIDO,
+    alignSelf: 'center',
+    gap: espacio.m,
+  },
+  encabezado: { gap: espacio.s },
+  nombre: { color: colores.texto },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
-  punto: { width: 10, height: 10, borderRadius: 5 },
-  categoria: { color: colores.texto, fontWeight: '600' },
-  ubicacion: { color: colores.textoSuave },
-  borrador: { color: colores.textoSuave, fontStyle: 'italic' },
-  descripcion: { color: colores.texto, fontSize: 16, lineHeight: 24, marginTop: espacio.s },
-  botones: { marginTop: espacio.m, gap: espacio.s, borderRadius: radio },
+  categoria: { color: colores.texto, flexShrink: 1 },
+  ubicacion: { color: colores.textoSuave, flexShrink: 1 },
+  avisoBorrador: { flex: 1 },
+  descripcion: { color: colores.texto },
+  lineasDescripcion: { gap: espacio.s },
+
   herramientas: {
-    marginTop: espacio.m,
-    padding: espacio.m,
+    marginTop: espacio.s,
     gap: espacio.xs,
-    borderRadius: radio,
-    borderWidth: 1,
-    borderColor: colores.borde,
-    borderStyle: 'dashed',
+    backgroundColor: colores.superficieSuave,
+    borderColor: colores.superficieSuave,
   },
-  herramientasTitulo: { fontWeight: '700', color: colores.texto },
-  herramientasTexto: { color: colores.textoSuave },
+  herramientasTitulo: { color: colores.texto },
+  // El texto del botón se alinea con el del resto de la tarjeta.
+  botonHerramienta: { alignSelf: 'flex-start', marginLeft: -espacio.m },
+
+  botonFlexible: { flex: 1 },
 });

@@ -1,15 +1,5 @@
-// Colores y medidas compartidas. Cambien aquí la identidad visual de la app.
-export const colores = {
-  primario: '#742143',
-  primarioTexto: '#FFFFFF',
-  fondo: '#F7F5F6',
-  superficie: '#FFFFFF',
-  texto: '#1D1B1C',
-  textoSuave: '#6B6468',
-  borde: '#DDD6DA',
-  error: '#B3261E',
-  exito: '#1E7A46',
-};
-
-export const espacio = { xs: 4, s: 8, m: 16, l: 24, xl: 32 };
-export const radio = 12;
+// Compatibilidad: la fuente de verdad ahora es @/ui/tokens.
+// Este archivo conserva la superficie pública de siempre (`colores`, `espacio`, `radio`)
+// y suma `radios`, `tipografia` y `sombras`. `radio` sigue siendo el número 12 y
+// `colores.fondo` sigue siendo un hex de 6 dígitos (se inyecta en el CSS del visor 3D).
+export { colores, espacio, radio, radios, tipografia, sombras } from '@/ui/tokens';

@@ -7,23 +7,34 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
-import { useCallback, useRef, useState, type ReactNode } from 'react';
+import { StatusBar } from 'expo-status-bar';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Keyboard,
   KeyboardAvoidingView,
   Linking,
   Platform,
-  Pressable,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
 import { CapaAR } from '@/componentes/FichaAR';
-import { Boton, MensajeError } from '@/componentes/Formulario';
-import { colores, espacio, radio } from '@/componentes/tema';
 import { useFichaViva } from '@/componentes/useFichaViva';
 import { api } from '@/lib/supabase';
+import {
+  AvisoFlotante,
+  Boton,
+  BotonIcono,
+  EstadoError,
+  MarcoEscaner,
+  PanelCristalPlegable,
+  Tarjeta,
+  Teselado,
+} from '@/ui/componentes';
+import { useEspacioBarra } from '@/ui/hooks';
+import { alturas, colores, espacio, radios, tipografia, zIndex } from '@/ui/tokens';
 
 // listo: la cámara busca códigos. buscando: consultando Supabase.
 // no-encontrado / error: (solo código manual) se pausa la cámara hasta que la persona pulse "Escanear otro".
@@ -38,11 +49,26 @@ export default function Escanear() {
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [codigoLeido, setCodigoLeido] = useState('');
   const [codigoManual, setCodigoManual] = useState('');
+  // Solo de vista: panel del código escrito a mano plegado (píldora) o abierto, y teclado visible.
+  const [abierto, setAbierto] = useState(false);
+  const [campoEnfocado, setCampoEnfocado] = useState(false);
+  const [tecladoVisible, setTecladoVisible] = useState(false);
+  const { anclaSobreBarra } = useEspacioBarra();
 
   // Evita buscar (y abrir el detalle) dos veces el código escrito a mano.
   const ocupado = useRef(false);
   // Ficha viva: toda la lógica de la cámara (caché, posición, eventos, favoritos, tiempo real).
   const ar = useFichaViva(enFoco);
+
+  // Con el teclado abierto, el panel se pega al teclado en lugar de dejar el hueco de la barra.
+  useEffect(() => {
+    const mostrar = Keyboard.addListener('keyboardDidShow', () => setTecladoVisible(true));
+    const ocultar = Keyboard.addListener('keyboardDidHide', () => setTecladoVisible(false));
+    return () => {
+      mostrar.remove();
+      ocultar.remove();
+    };
+  }, []);
 
   // Cada vez que se vuelve a esta pestaña, el escáner queda listo otra vez.
   useFocusEffect(
@@ -89,32 +115,39 @@ export default function Escanear() {
   // ---------------------------------------------------------------------
   // Vista de la cámara (o el aviso de permisos)
   // ---------------------------------------------------------------------
+  // Mientras hay una ficha a la vista, la píldora se oculta y el panel queda plegado.
+  const fichaVisible = ar.lugar !== null;
+
   let camara: ReactNode;
   if (!permiso) {
     camara = (
       <View style={s.centro}>
-        <ActivityIndicator color={colores.primarioTexto} />
+        <ActivityIndicator color={colores.textoSobreOscuro} />
       </View>
     );
   } else if (!permiso.granted) {
     const puedePreguntar = permiso.canAskAgain;
     camara = (
       <View style={s.centro}>
-        <MaterialCommunityIcons name="camera-off-outline" size={48} color={colores.primarioTexto} />
-        <Text style={s.avisoTitulo}>Necesitamos la cámara</Text>
-        <Text style={s.avisoTexto}>
+        <MaterialCommunityIcons
+          name="camera-off-outline"
+          size={48}
+          color={colores.textoSuaveSobreOscuro}
+        />
+        <Text style={[tipografia.encabezado, s.avisoTitulo]}>Necesitamos la cámara</Text>
+        <Text style={[tipografia.cuerpo, s.avisoTexto]}>
           {puedePreguntar
             ? 'Para leer los códigos QR de los lugares del recorrido, permite el acceso a la cámara.'
             : 'El permiso de cámara está bloqueado. Actívalo en la configuración del celular o escribe el código abajo.'}
         </Text>
         {puedePreguntar ? (
-          <Pressable style={s.botonClaro} onPress={() => void pedirPermiso()} accessibilityRole="button">
-            <Text style={s.botonClaroTexto}>Permitir cámara</Text>
-          </Pressable>
+          <Boton titulo="Permitir cámara" variante="claro" onPress={() => void pedirPermiso()} />
         ) : Platform.OS !== 'web' ? (
-          <Pressable style={s.botonClaro} onPress={() => void Linking.openSettings()} accessibilityRole="button">
-            <Text style={s.botonClaroTexto}>Abrir configuración</Text>
-          </Pressable>
+          <Boton
+            titulo="Abrir configuración"
+            variante="claro"
+            onPress={() => void Linking.openSettings()}
+          />
         ) : null}
       </View>
     );
@@ -133,8 +166,8 @@ export default function Escanear() {
         {/* La guía se oculta mientras hay una ficha a la vista. */}
         {!ar.lugar && (
           <View style={s.marcoContenedor}>
-            <View style={s.marco} />
-            <Text style={s.instruccion}>Apunta al código QR del lugar</Text>
+            <MarcoEscaner lado={LADO_MARCO} pulso={enFoco} />
+            <AvisoFlotante texto="Apunta al código QR del lugar" />
           </View>
         )}
         {enFoco && <CapaAR ficha={ar} />}
@@ -143,82 +176,102 @@ export default function Escanear() {
   }
 
   return (
-    <KeyboardAvoidingView
-     style={s.pantalla}
-     behavior="padding"
-     keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-    > 
+    <KeyboardAvoidingView style={s.pantalla} behavior="padding">
+      {/* Íconos claros de la barra de estado solo mientras esta pestaña está a la vista. */}
+      {enFoco && <StatusBar style="light" />}
+
       <View style={s.zonaCamara}>
         {camara}
 
         {(estado === 'buscando' || estado === 'abriendo') && (
-          <View style={s.capa}>
-            <ActivityIndicator size="large" color={colores.primarioTexto} />
-            <Text style={s.capaTexto}>
+          <View style={s.velo} accessibilityLiveRegion="polite">
+            <Teselado tamano={28} color={colores.acentoSobreOscuro} animado />
+            <Text style={[tipografia.cuerpo, s.veloTexto]}>
               {estado === 'buscando' ? 'Buscando el lugar…' : 'Abriendo…'}
             </Text>
           </View>
         )}
 
         {estado === 'no-encontrado' && (
-          <View style={s.capa}>
-            <View style={s.tarjeta}>
-              <MaterialCommunityIcons name="qrcode-remove" size={36} color={colores.error} />
-              <Text style={s.tarjetaTitulo}>Código no reconocido</Text>
-              <Text style={s.tarjetaTexto}>
+          <View style={s.velo} accessibilityLiveRegion="polite">
+            <Tarjeta variante="clay" padding={espacio.l} style={s.tarjeta}>
+              <MaterialCommunityIcons
+                name="qrcode-remove"
+                size={36}
+                color={colores.error}
+                style={s.tarjetaIcono}
+              />
+              <Text style={[tipografia.subtitulo, s.tarjetaTitulo]}>Código no reconocido</Text>
+              <Text style={[tipografia.cuerpoChico, s.tarjetaTexto]}>
                 El código «{codigoLeido}» no corresponde a ningún lugar disponible del recorrido.
               </Text>
               <Boton titulo="Escanear otro" onPress={escanearOtro} />
-            </View>
+            </Tarjeta>
           </View>
         )}
 
         {estado === 'error' && (
-          <View style={s.capa}>
-            <View style={s.tarjeta}>
-              <MensajeError mensaje={mensaje} />
+          <View style={s.velo} accessibilityLiveRegion="polite">
+            <Tarjeta variante="clay" padding={espacio.l} style={s.tarjeta}>
+              <EstadoError
+                compacto
+                mensaje={mensaje ?? 'No se pudo buscar el código.'}
+              />
               <Boton titulo="Intentar de nuevo" onPress={escanearOtro} />
-            </View>
+            </Tarjeta>
           </View>
         )}
-      </View>
 
-      {/* Alternativa sin cámara: útil en emuladores, en la web o si el QR está dañado. */}
-      <View style={s.manual}>
-        <Text style={s.manualTitulo}>¿No puedes escanear? Escribe el código</Text>
-        <View style={s.manualFila}>
-          <TextInput
-            style={s.entrada}
-            value={codigoManual}
-            onChangeText={setCodigoManual}
-            placeholder="UPIIT-3F9A1C2B"
-            placeholderTextColor={colores.textoSuave}
-            autoCapitalize="characters"
-            autoCorrect={false}
-            returnKeyType="search"
-            onSubmitEditing={() => void buscar(codigoManual)}
-            accessibilityLabel="Código del lugar"
-          />
-          <Pressable
-            style={[s.botonBuscar, !codigoManual.trim() && s.deshabilitado]}
-            onPress={() => void buscar(codigoManual)}
-            disabled={!codigoManual.trim()}
-            accessibilityRole="button"
-            accessibilityLabel="Buscar código"
-          >
-            <MaterialCommunityIcons name="magnify" size={22} color={colores.primarioTexto} />
-          </Pressable>
-        </View>
+        {/* Alternativa sin cámara: útil en emuladores, en la web o si el QR está dañado.
+            Va por encima del velo para poder escribir otro código tras un error. */}
+        <PanelCristalPlegable
+          abierto={abierto && !fichaVisible}
+          onAlternar={() => setAbierto((v) => !v)}
+          tituloPildora="Escribir código"
+          tituloPanel="Escribir el código del lugar"
+          icono="keyboard-outline"
+          ocultarPildora={fichaVisible}
+          anclaInferior={abierto && tecladoVisible ? espacio.m : anclaSobreBarra}
+          style={s.panel}
+        >
+          <View style={s.manualFila}>
+            <TextInput
+              style={[s.entrada, campoEnfocado && s.entradaEnfocada]}
+              value={codigoManual}
+              onChangeText={setCodigoManual}
+              onFocus={() => setCampoEnfocado(true)}
+              onBlur={() => setCampoEnfocado(false)}
+              placeholder="UPIIT-3F9A1C2B"
+              placeholderTextColor={colores.textoSuave}
+              selectionColor={colores.primario}
+              cursorColor={colores.primario}
+              autoCapitalize="characters"
+              autoCorrect={false}
+              returnKeyType="search"
+              onSubmitEditing={() => void buscar(codigoManual)}
+              maxFontSizeMultiplier={1.3}
+              accessibilityLabel="Código del lugar"
+            />
+            <BotonIcono
+              icono="magnify"
+              etiqueta="Buscar código"
+              variante="clay"
+              tamano={alturas.campo}
+              deshabilitado={!codigoManual.trim()}
+              onPress={() => void buscar(codigoManual)}
+            />
+          </View>
+        </PanelCristalPlegable>
       </View>
     </KeyboardAvoidingView>
   );
 }
 
-const LADO_MARCO = 230;
+const LADO_MARCO = 240;
 
 const s = StyleSheet.create({
-  pantalla: { flex: 1, backgroundColor: colores.fondo },
-  zonaCamara: { flex: 1, backgroundColor: '#000000', overflow: 'hidden' },
+  pantalla: { flex: 1, backgroundColor: colores.texto },
+  zonaCamara: { flex: 1, backgroundColor: colores.texto, overflow: 'hidden' },
   centro: {
     flex: 1,
     alignItems: 'center',
@@ -226,95 +279,44 @@ const s = StyleSheet.create({
     padding: espacio.l,
     gap: espacio.m,
   },
-  avisoTitulo: { color: colores.primarioTexto, fontSize: 20, fontWeight: '700', textAlign: 'center' },
-  avisoTexto: { color: '#E8E2E5', fontSize: 15, lineHeight: 22, textAlign: 'center' },
-  botonClaro: {
-    backgroundColor: colores.primarioTexto,
-    borderRadius: radio,
-    paddingVertical: 12,
-    paddingHorizontal: espacio.l,
-  },
-  botonClaroTexto: { color: colores.primario, fontWeight: '700', fontSize: 16 },
+  avisoTitulo: { color: colores.textoSobreOscuro, textAlign: 'center' },
+  avisoTexto: { color: colores.textoSuaveSobreOscuro, textAlign: 'center', maxWidth: 360 },
+  // Marco un poco por encima del centro: el relleno inferior lo sube la mitad de su valor.
   marcoContenedor: {
     pointerEvents: 'none',
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
+    ...StyleSheet.absoluteFill,
     alignItems: 'center',
     justifyContent: 'center',
     gap: espacio.m,
+    paddingBottom: espacio.xxl,
   },
-  marco: {
-    width: LADO_MARCO,
-    height: LADO_MARCO,
-    borderWidth: 3,
-    borderColor: colores.primarioTexto,
-    borderRadius: radio * 2,
-  },
-  instruccion: {
-    color: colores.primarioTexto,
-    fontSize: 15,
-    fontWeight: '600',
-    backgroundColor: 'rgba(0, 0, 0, 0.55)',
-    paddingHorizontal: espacio.m,
-    paddingVertical: espacio.xs + 2,
-    borderRadius: 999,
-    overflow: 'hidden',
-  },
-  capa: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.6)',
+  velo: {
+    ...StyleSheet.absoluteFill,
+    zIndex: zIndex.velo,
+    backgroundColor: colores.velo,
     alignItems: 'center',
     justifyContent: 'center',
     padding: espacio.l,
     gap: espacio.m,
   },
-  capaTexto: { color: colores.primarioTexto, fontSize: 16, fontWeight: '600' },
-  tarjeta: {
-    backgroundColor: colores.superficie,
-    borderRadius: radio,
-    padding: espacio.l,
-    gap: espacio.s,
-    alignItems: 'stretch',
-    width: '100%',
-    maxWidth: 360,
-  },
-  tarjetaTitulo: { fontSize: 18, fontWeight: '700', color: colores.texto, textAlign: 'center' },
-  tarjetaTexto: { fontSize: 15, color: colores.textoSuave, textAlign: 'center', lineHeight: 21 },
-  manual: {
-    backgroundColor: colores.superficie,
-    borderTopWidth: 1,
-    borderTopColor: colores.borde,
-    padding: espacio.m,
-    // La barra de pestañas flotante tapa el borde inferior: el campo y el botón quedan arriba de ella.
-    paddingBottom: 112,
-    gap: espacio.s,
-  },
-  manualTitulo: { fontSize: 14, fontWeight: '600', color: colores.texto },
-  manualFila: { flexDirection: 'row', gap: espacio.s },
+  veloTexto: { color: colores.textoSobreOscuro, fontWeight: '500' },
+  tarjeta: { width: '100%', maxWidth: 360, gap: espacio.sm },
+  tarjetaIcono: { alignSelf: 'center' },
+  tarjetaTitulo: { color: colores.texto, textAlign: 'center' },
+  tarjetaTexto: { color: colores.textoSuave, textAlign: 'center' },
+  // Por encima del velo: el panel sigue usable en "no encontrado" y "error".
+  panel: { zIndex: zIndex.aviso },
+  manualFila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
   entrada: {
     flex: 1,
-    backgroundColor: colores.fondo,
-    borderWidth: 1,
-    borderColor: colores.borde,
-    borderRadius: radio,
+    height: alturas.campo,
+    fontSize: tipografia.cuerpo.fontSize,
+    backgroundColor: colores.superficie,
+    borderWidth: 1.5,
+    borderColor: colores.bordeCampo,
+    borderRadius: radios.campo,
     paddingHorizontal: espacio.m,
-    paddingVertical: 10,
-    fontSize: 16,
     color: colores.texto,
   },
-  botonBuscar: {
-    backgroundColor: colores.primario,
-    borderRadius: radio,
-    paddingHorizontal: espacio.m,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deshabilitado: { opacity: 0.5 },
+  entradaEnfocada: { borderWidth: 2, borderColor: colores.primario },
 });

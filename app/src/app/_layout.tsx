@@ -5,14 +5,20 @@ import { SplashScreen, Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ProveedorSesion, useSesion } from '@/contexto/Sesion';
+import { PulsoProvider } from '@/ui/animaciones';
+import { colores } from '@/ui/tokens';
 
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
   return (
     <ProveedorSesion>
-      <Navegacion />
-      <StatusBar style="auto" />
+      {/* Barra de estado clara por defecto (fondo claro); la cámara y el visor la cambian a "light". */}
+      <StatusBar style="dark" />
+      {/* Un solo pulso para todos los esqueletos de la app. */}
+      <PulsoProvider>
+        <Navegacion />
+      </PulsoProvider>
     </ProveedorSesion>
   );
 }
@@ -25,7 +31,13 @@ function Navegacion() {
   }, [cargando]);
 
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: 'fade',
+        contentStyle: { backgroundColor: colores.fondo },
+      }}
+    >
       <Stack.Protected guard={!!sesion}>
         <Stack.Screen name="(app)" />
       </Stack.Protected>

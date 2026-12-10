@@ -1,30 +1,51 @@
 
 // Catálogo de lugares: búsqueda, filtro por categoría, favoritos y actualización en tiempo real.
-import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Categoria, Lugar } from '@guia/compartido';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActivityIndicator,
   Alert,
   FlatList,
-  Image,
-  Platform,
-  Pressable,
   RefreshControl,
   StyleSheet,
   Text,
-  TextInput,
+  useWindowDimensions,
   View,
 } from 'react-native';
-import { Boton, MensajeError } from '@/componentes/Formulario';
-import { colores, espacio, radio } from '@/componentes/tema';
+import { MensajeError } from '@/componentes/Formulario';
+import { Aparecer } from '@/ui/animaciones';
+import {
+  BotonCorazon,
+  CampoBusqueda,
+  Chip,
+  EsqueletoTarjeta,
+  EstadoError,
+  EstadoVacio,
+  ImagenConFondo,
+  Insignia,
+  Lienzo,
+  Tarjeta,
+  Teselado,
+} from '@/ui/componentes';
+import { useEspacioBarra } from '@/ui/hooks';
+import {
+  colores,
+  ESCALONADO_MAX,
+  espacio,
+  MARGEN_PANTALLA,
+  radios,
+  tipografia,
+} from '@/ui/tokens';
 import { api } from '@/lib/supabase';
 
-type NombreIcono = ComponentProps<typeof MaterialCommunityIcons>['name'];
+// A partir de este ancho (tableta, plegable) la lista pasa a dos columnas.
+const ANCHO_DOS_COLUMNAS = 600;
+const ALTO_FOTO = 144;
 
 export default function Catalogo() {
   const router = useRouter();
+  const { width } = useWindowDimensions();
+  const { rellenoContenido } = useEspacioBarra();
   const [busqueda, setBusqueda] = useState('');
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
@@ -127,31 +148,17 @@ export default function Catalogo() {
 
   const hayFiltros = busqueda.trim() !== '' || categoriaId !== null;
 
-  return (
-    <View style={s.pantalla}>
-      <View style={s.buscador}>
-        <MaterialCommunityIcons name="magnify" size={20} color={colores.textoSuave} />
-        <TextInput
-          style={s.entrada}
-          value={busqueda}
-          onChangeText={setBusqueda}
-          placeholder="Buscar lugares"
-          placeholderTextColor={colores.textoSuave}
-          returnKeyType="search"
-          autoCorrect={false}
-        />
-        {busqueda !== '' && (
-          <Pressable
-            onPress={() => setBusqueda('')}
-            accessibilityLabel="Borrar búsqueda"
-            hitSlop={8}
-          >
-            <MaterialCommunityIcons name="close-circle" size={20} color={colores.textoSuave} />
-          </Pressable>
-        )}
-      </View>
+  // Solo presentación: nombre y color de la categoría de cada tarjeta, y columnas.
+  const categoriaPorId = useMemo(() => new Map(categorias.map((c) => [c.id, c])), [categorias]);
+  const columnas = width >= ANCHO_DOS_COLUMNAS ? 2 : 1;
+  const anchoColumna =
+    columnas === 2 ? (width - MARGEN_PANTALLA * 2 - espacio.ml) / 2 : undefined;
 
-      {/* Categorías horizontales con altura suficiente para mostrar los chips completos. */}
+  return (
+    <Lienzo>
+      <CampoBusqueda valor={busqueda} onCambio={setBusqueda} style={s.buscador} />
+
+      {/* Categorías horizontales: chips de 40 dp con 4 dp de margen para su zona táctil. */}
       <FlatList
         horizontal
         data={categorias}
@@ -169,25 +176,36 @@ export default function Catalogo() {
         renderItem={({ item }) => (
           <Chip
             texto={item.nombre}
-            icono={item.icono ? (item.icono as NombreIcono) : undefined}
-            colorIcono={item.color ?? undefined}
+            colorCategoria={item.color ?? null}
             activo={categoriaId === item.id}
             onPress={() => setCategoriaId(categoriaId === item.id ? null : item.id)}
           />
         )}
       />
 
-      {error && <MensajeError mensaje={error} />}
+      {error && lugares ? <MensajeError mensaje={error} /> : null}
 
       {!lugares && !error ? (
-        <ActivityIndicator color={colores.primario} style={s.cargando} />
+        <View
+          accessible
+          accessibilityRole="progressbar"
+          accessibilityLabel="Cargando lugares"
+          style={[s.lista, s.esqueletos]}
+        >
+          {Array.from({ length: columnas === 2 ? 4 : 3 }, (_, i) => (
+            <EsqueletoTarjeta key={i} style={{ width: anchoColumna ?? '100%' }} />
+          ))}
+        </View>
       ) : !lugares ? (
-        <Boton titulo="Reintentar" variante="texto" onPress={() => void cargarLugares()} />
+        <EstadoError mensaje={error ?? ''} onReintentar={() => void cargarLugares()} />
       ) : (
         <FlatList
+          key={`columnas-${columnas}`}
           data={lugares}
           keyExtractor={(l) => l.id}
-          contentContainerStyle={s.lista}
+          numColumns={columnas}
+          columnWrapperStyle={columnas === 2 ? s.columnas : undefined}
+          contentContainerStyle={[s.lista, { paddingBottom: rellenoContenido }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={
             <RefreshControl
@@ -195,256 +213,186 @@ export default function Catalogo() {
               onRefresh={() => void refrescar()}
               tintColor={colores.primario}
               colors={[colores.primario]}
+              progressBackgroundColor={colores.superficie}
             />
           }
           ListEmptyComponent={
-            <Text style={s.vacio}>
-              {hayFiltros
-                ? 'No hay lugares que coincidan con tu búsqueda.'
-                : 'Todavía no hay lugares publicados.'}
-            </Text>
-          }
-          renderItem={({ item }) => (
-            <TarjetaLugar
-              lugar={item}
-              esFavorito={favoritos.has(item.id)}
-              onAbrir={() => abrirLugar(item.id)}
-              onAlternarFavorito={() => void alternarFavorito(item.id)}
+            <EstadoVacio
+              titulo={
+                hayFiltros
+                  ? 'No hay lugares que coincidan con tu búsqueda.'
+                  : 'Todavía no hay lugares publicados.'
+              }
+              style={s.vacio}
             />
+          }
+          renderItem={({ item, index }) => (
+            <Aparecer
+              id={item.id}
+              indice={index}
+              animar={index <= ESCALONADO_MAX}
+              style={{ width: anchoColumna }}
+            >
+              <TarjetaLugar
+                lugar={item}
+                categoria={item.categoria_id != null ? categoriaPorId.get(item.categoria_id) : undefined}
+                esFavorito={favoritos.has(item.id)}
+                onAbrir={() => abrirLugar(item.id)}
+                onAlternarFavorito={() => void alternarFavorito(item.id)}
+              />
+            </Aparecer>
           )}
         />
       )}
-    </View>
-  );
-}
-
-function Chip({
-  texto,
-  activo,
-  onPress,
-  icono,
-  colorIcono,
-}: {
-  texto: string;
-  activo: boolean;
-  onPress: () => void;
-  icono?: NombreIcono;
-  colorIcono?: string;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[s.chip, activo && s.chipActivo]}
-      accessibilityRole="button"
-      accessibilityState={{ selected: activo }}
-    >
-      {icono && (
-        <MaterialCommunityIcons
-          name={icono}
-          size={16}
-          color={activo ? colores.primarioTexto : (colorIcono ?? colores.textoSuave)}
-        />
-      )}
-      <Text
-        style={[s.chipTexto, activo && s.chipTextoActivo]}
-        numberOfLines={1}
-      >
-        {texto}
-      </Text>
-    </Pressable>
+    </Lienzo>
   );
 }
 
 function TarjetaLugar({
   lugar,
+  categoria,
   esFavorito,
   onAbrir,
   onAlternarFavorito,
 }: {
   lugar: Lugar;
+  categoria?: Categoria;
   esFavorito: boolean;
   onAbrir: () => void;
   onAlternarFavorito: () => void;
 }) {
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
+  // La tarjeta es un solo botón para el lector de pantalla: su etiqueta lleva también
+  // lo que la vista muestra con texto o insignias (categoría, ubicación, AR, borrador).
+  const etiqueta = [
+    `Abrir ${lugar.nombre}`,
+    categoria?.nombre,
+    ubicacion,
+    lugar.modelo_url ? 'Con realidad aumentada' : null,
+    !lugar.publicado ? 'Borrador' : null,
+  ]
+    .filter(Boolean)
+    .join('. ');
 
   return (
-    <View style={s.tarjeta}>
-      <Pressable
-        onPress={onAbrir}
-        accessibilityRole="button"
-        accessibilityLabel={`Abrir ${lugar.nombre}`}
-      >
-        {lugar.foto_portada_url ? (
-          <Image source={{ uri: lugar.foto_portada_url }} style={s.foto} resizeMode="cover" />
-        ) : (
-          <View style={[s.foto, s.sinFoto]}>
-            <MaterialCommunityIcons name="image-outline" size={36} color={colores.textoSuave} />
-          </View>
-        )}
-
-        <View style={s.tarjetaCuerpo}>
-          <Text style={s.nombre} numberOfLines={2}>
-            {lugar.nombre}
-          </Text>
-          {ubicacion !== '' && (
-            <Text style={s.ubicacion} numberOfLines={1}>
-              {ubicacion}
-            </Text>
-          )}
-          {!lugar.publicado && <Text style={s.borrador}>Borrador</Text>}
-        </View>
-      </Pressable>
-
-      <Pressable
-        style={s.corazon}
-        onPress={onAlternarFavorito}
-        hitSlop={8}
-        accessibilityRole="button"
-        accessibilityLabel={esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos'}
-      >
-        <MaterialCommunityIcons
-          name={esFavorito ? 'heart' : 'heart-outline'}
-          size={24}
-          color={esFavorito ? colores.error : colores.textoSuave}
+    <Tarjeta variante="clay" onPress={onAbrir} accessibilityLabel={etiqueta}>
+      <View>
+        <ImagenConFondo
+          uri={lugar.foto_portada_url}
+          radio={radios.campo}
+          style={s.foto}
         />
-      </Pressable>
-    </View>
+
+        {lugar.modelo_url ? (
+          <Insignia variante="ar" texto="AR" icono="cube-scan" style={s.insigniaAR} />
+        ) : null}
+
+        <BotonCorazon esFavorito={esFavorito} onPress={onAlternarFavorito} style={s.corazon} />
+      </View>
+
+      <View style={s.tarjetaCuerpo}>
+        <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
+          {lugar.nombre}
+        </Text>
+        {categoria ? (
+          <View style={s.lineaCategoria}>
+            <Teselado tamano={14} color={categoria.color} />
+            <Text style={[tipografia.cuerpoChico, s.detalle, s.categoriaTexto]} numberOfLines={1}>
+              {categoria.nombre}
+            </Text>
+          </View>
+        ) : null}
+        {ubicacion !== '' && (
+          <Text style={[tipografia.cuerpoChico, s.detalle]} numberOfLines={1}>
+            {ubicacion}
+          </Text>
+        )}
+        {!lugar.publicado && <Insignia variante="borrador" texto="Borrador" />}
+      </View>
+    </Tarjeta>
   );
 }
 
 const s = StyleSheet.create({
-  pantalla: {
-    flex: 1,
-    backgroundColor: colores.fondo,
-  },
-
   buscador: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: espacio.s,
-    backgroundColor: colores.superficie,
-    borderRadius: radio,
-    borderWidth: 1,
-    borderColor: colores.borde,
-    paddingHorizontal: espacio.m,
-    margin: espacio.m,
-    marginBottom: espacio.s,
+    marginHorizontal: MARGEN_PANTALLA,
+    marginTop: espacio.s,
   },
 
-  entrada: {
-    flex: 1,
-    paddingVertical: espacio.s + 2,
-    color: colores.texto,
-    fontSize: 16,
-  },
-
-  // En web se reserva espacio suficiente para que FlatList no recorte las cápsulas.
+  // Alto = chip (40) + 4 dp arriba y abajo para su zona táctil de 48 dp.
   categorias: {
-    height: Platform.OS === 'web' ? 76 : 54,
-    minHeight: Platform.OS === 'web' ? 76 : 54,
     flexGrow: 0,
     flexShrink: 0,
+    marginTop: espacio.sm,
   },
 
   categoriasContenido: {
-    paddingHorizontal: espacio.m,
-    paddingVertical: Platform.OS === 'web' ? 10 : 6,
+    paddingHorizontal: MARGEN_PANTALLA,
+    paddingVertical: espacio.xs,
     gap: espacio.s,
     alignItems: 'center',
   },
 
-  chip: {
-    height: Platform.OS === 'web' ? 48 : undefined,
-    minHeight: Platform.OS === 'web' ? 48 : 38,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: espacio.xs,
-    backgroundColor: colores.superficie,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colores.borde,
-    paddingHorizontal: 14,
-    paddingVertical: Platform.OS === 'web' ? 0 : 7,
-    flexShrink: 0,
-  },
-
-  chipActivo: {
-    backgroundColor: colores.primario,
-    borderColor: colores.primario,
-  },
-
-  chipTexto: {
-    color: colores.texto,
-    fontWeight: '600',
-    flexShrink: 0,
-  },
-
-  chipTextoActivo: {
-    color: colores.primarioTexto,
-  },
-
-  cargando: {
-    marginTop: espacio.xl,
-  },
-
-  // Espacio inferior para que la barra flotante no tape las tarjetas.
+  // Separación de 20 dp entre tarjetas: las sombras de arcilla necesitan aire.
   lista: {
-    padding: espacio.m,
-    paddingBottom: 100,
-    gap: espacio.m,
+    paddingHorizontal: MARGEN_PANTALLA,
+    paddingTop: espacio.s,
+    gap: espacio.ml,
+  },
+
+  esqueletos: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+
+  columnas: {
+    gap: espacio.ml,
   },
 
   vacio: {
-    color: colores.textoSuave,
-    textAlign: 'center',
-    marginTop: espacio.xl,
-  },
-
-  tarjeta: {
-    backgroundColor: colores.superficie,
-    borderRadius: radio,
-    overflow: 'hidden',
+    flex: 0,
+    paddingVertical: espacio.xl,
   },
 
   foto: {
     width: '100%',
-    height: 150,
+    height: ALTO_FOTO,
   },
 
-  sinFoto: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colores.borde,
-  },
-
-  tarjetaCuerpo: {
-    padding: espacio.m,
-    gap: espacio.xs,
-  },
-
-  nombre: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colores.texto,
-  },
-
-  ubicacion: {
-    color: colores.textoSuave,
-  },
-
-  borrador: {
-    color: colores.textoSuave,
-    fontStyle: 'italic',
+  insigniaAR: {
+    position: 'absolute',
+    top: espacio.s,
+    left: espacio.s,
   },
 
   corazon: {
     position: 'absolute',
-    top: espacio.s,
-    right: espacio.s,
-    backgroundColor: 'rgba(255, 255, 255, 0.9)',
-    borderRadius: 999,
-    padding: espacio.s - 2,
+    top: espacio.xs,
+    right: espacio.xs,
+  },
+
+  tarjetaCuerpo: {
+    gap: espacio.s,
+    paddingHorizontal: espacio.m,
+    paddingTop: espacio.sm,
+    paddingBottom: espacio.sm,
+  },
+
+  nombre: {
+    color: colores.texto,
+  },
+
+  lineaCategoria: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.s,
+  },
+
+  categoriaTexto: {
+    flexShrink: 1,
+  },
+
+  detalle: {
+    color: colores.textoSuave,
   },
 });

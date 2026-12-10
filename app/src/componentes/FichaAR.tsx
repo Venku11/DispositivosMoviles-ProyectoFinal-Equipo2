@@ -2,23 +2,35 @@
 // Toda la lógica está en useFichaViva.ts; aquí solo se dibuja.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { LugarDetalle } from '@guia/compartido';
-import type { ComponentProps } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useMemo, useRef } from 'react';
+import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { calcularAnchoFicha, type FichaViva } from '@/componentes/useFichaViva';
-import { colores, espacio, radio } from '@/componentes/tema';
-
-type NombreIcono = ComponentProps<typeof MaterialCommunityIcons>['name'];
+import { usePopCorazon, useMovimientoReducido } from '@/ui/animaciones';
+import { AvisoFlotante, BotonIcono, Boton, Cristal } from '@/ui/componentes';
+import type { NombreIcono } from '@/ui/componentes';
+import { useEspacioBarra } from '@/ui/hooks';
+import {
+  colorCategoriaSeguro,
+  colores,
+  curva,
+  duracion,
+  espacio,
+  radios,
+  tipografia,
+} from '@/ui/tokens';
 
 const ICONO_POR_DEFECTO: NombreIcono = 'map-marker';
+
+// Mosaico de categoría de la cabecera.
+const LADO_MOSAICO = 40;
+const ESCALA_ENTRADA = 0.94;
+const OPACIDAD_ENTRADA = 0.5;
 
 // `categoria.icono` es un texto libre: solo se usa si existe en la fuente de íconos.
 function iconoDeCategoria(nombre: string | null | undefined): NombreIcono {
   if (nombre && nombre in MaterialCommunityIcons.glyphMap) return nombre as NombreIcono;
   return ICONO_POR_DEFECTO;
-}
-
-function colorDeCategoria(color: string | null | undefined): string {
-  return color && /^#[0-9A-Fa-f]{6}$/.test(color) ? color : colores.primario;
 }
 
 export function FichaAR({
@@ -44,116 +56,150 @@ export function FichaAR({
   onVerDetalle: () => void;
   onVerAR: () => void;
 }) {
-  const color = colorDeCategoria(lugar.categoria?.color);
+  const reducido = useMovimientoReducido();
+  const popCorazon = usePopCorazon(esFavorito);
+  const colorCategoria = colorCategoriaSeguro(lugar.categoria?.color);
   const ubicacion = [lugar.edificio?.trim(), lugar.piso?.trim()].filter(Boolean).join(' · ');
   const descripcion = lugar.descripcion?.trim();
+  const categoria = lugar.categoria?.nombre
+    ? `${lugar.categoria.nombre}${!lugar.publicado ? ' · Borrador' : ''}`
+    : !lugar.publicado
+      ? 'Borrador'
+      : null;
+
+  // Aparición propia de la ficha (valor propio: no toca `ficha.opacidad` ni `posFicha`).
+  // Solo `opacity` y `transform`, con el driver nativo. Sin movimiento: solo fundido corto.
+  const entrada = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    const animacion = Animated.timing(entrada, {
+      toValue: 1,
+      duration: reducido ? duracion.reducida : duracion.normal,
+      easing: curva.entrada,
+      useNativeDriver: true,
+    });
+    animacion.start();
+    return () => animacion.stop();
+  }, [entrada, reducido]);
+
+  const estiloEntrada = useMemo(
+    () => ({
+      opacity: entrada.interpolate({ inputRange: [0, 1], outputRange: [OPACIDAD_ENTRADA, 1] }),
+      transform: reducido
+        ? []
+        : [{ scale: entrada.interpolate({ inputRange: [0, 1], outputRange: [ESCALA_ENTRADA, 1] }) }],
+    }),
+    [entrada, reducido],
+  );
+
+  // Texto que lee el lector de pantalla al llegar a la tarjeta (las acciones se leen aparte).
+  const resumen = [lugar.nombre, categoria, ubicacion, lineaEvento].filter(Boolean).join('. ');
 
   return (
-    <View style={[s.sombra, { width: ancho }]}>
-      {/* Tocar la ficha la fija abajo; ya fijada, el toque no hace nada (se suelta con la ✕). */}
-      <Pressable
-        onPress={fijada ? undefined : onFijar}
-        accessible={false}
-        style={s.tarjeta}
-      >
-        <View style={[s.franja, { backgroundColor: color }]} />
-        <View style={s.contenido}>
+    <Animated.View style={estiloEntrada}>
+      <Cristal tono="oscuro" radio={radios.l} style={{ width: ancho }}>
+        {/* Tocar la ficha la fija abajo; ya fijada, el toque no hace nada (se suelta con la ✕). */}
+        <Pressable
+          onPress={fijada ? undefined : onFijar}
+          // Solo en Android: en iOS una tarjeta accesible ocultaría los botones hijos.
+          accessible={Platform.OS === 'android'}
+          accessibilityRole={fijada ? undefined : 'button'}
+          accessibilityLabel={resumen}
+          accessibilityHint={fijada ? undefined : 'Fija la ficha en la parte inferior'}
+          style={s.tarjeta}
+        >
           <View style={s.encabezado}>
-            <View style={[s.icono, { backgroundColor: color }]}>
+            <View style={[s.mosaico, { backgroundColor: colorCategoria }]}>
               <MaterialCommunityIcons
                 name={iconoDeCategoria(lugar.categoria?.icono)}
-                size={20}
-                color={colores.primarioTexto}
+                size={22}
+                color={colores.textoSobreOscuro}
               />
             </View>
             <View style={s.titulos}>
-              <Text style={s.nombre} numberOfLines={2}>
+              <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
                 {lugar.nombre}
               </Text>
-              {lugar.categoria?.nombre ? (
-                <Text style={s.categoria} numberOfLines={1}>
-                  {lugar.categoria.nombre}
-                  {!lugar.publicado ? ' · Borrador' : ''}
+              {categoria ? (
+                <Text style={[tipografia.cuerpoChico, s.categoria]} numberOfLines={1}>
+                  {categoria}
                 </Text>
-              ) : !lugar.publicado ? (
-                <Text style={s.categoria}>Borrador</Text>
               ) : null}
             </View>
+            <Animated.View style={popCorazon}>
+              <BotonIcono
+                icono={esFavorito ? 'heart' : 'heart-outline'}
+                etiqueta={esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos'}
+                variante="planoOscuro"
+                activo={esFavorito}
+                onPress={onFavorito}
+              />
+            </Animated.View>
             {fijada && (
-              <Pressable
+              <BotonIcono
+                icono="close"
+                etiqueta="Soltar la ficha"
+                variante="planoOscuro"
                 onPress={onSoltar}
-                hitSlop={10}
-                style={s.cerrar}
-                accessibilityRole="button"
-                accessibilityLabel="Soltar la ficha"
-              >
-                <MaterialCommunityIcons name="close" size={20} color={colores.textoSuave} />
-              </Pressable>
+              />
             )}
           </View>
 
-          {ubicacion ? (
-            <View style={s.fila}>
-              <MaterialCommunityIcons name="map-marker-outline" size={16} color={colores.textoSuave} />
-              <Text style={s.texto} numberOfLines={1}>
-                {ubicacion}
-              </Text>
-            </View>
-          ) : null}
+          {ubicacion || descripcion || lineaEvento ? (
+            <View style={s.cuerpo}>
+              {ubicacion ? (
+                <View style={s.fila}>
+                  <MaterialCommunityIcons
+                    name="map-marker-outline"
+                    size={16}
+                    color={colores.textoSuaveSobreOscuro}
+                  />
+                  <Text style={[tipografia.cuerpoChico, s.textoSuave]} numberOfLines={1}>
+                    {ubicacion}
+                  </Text>
+                </View>
+              ) : null}
 
-          {descripcion ? (
-            <Text style={s.descripcion} numberOfLines={3}>
-              {descripcion}
-            </Text>
-          ) : null}
+              {descripcion ? (
+                <Text style={[tipografia.cuerpoChico, s.descripcion]} numberOfLines={2}>
+                  {descripcion}
+                </Text>
+              ) : null}
 
-          {lineaEvento ? (
-            <View style={s.fila}>
-              <MaterialCommunityIcons name="calendar-clock" size={16} color={colores.primario} />
-              <Text style={s.evento} numberOfLines={2}>
-                {lineaEvento}
-              </Text>
+              {lineaEvento ? (
+                <View style={s.fila}>
+                  <MaterialCommunityIcons
+                    name="calendar-clock"
+                    size={16}
+                    color={colores.acentoSobreOscuro}
+                  />
+                  <Text style={[tipografia.etiqueta, s.evento]} numberOfLines={2}>
+                    {lineaEvento}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           ) : null}
 
           <View style={s.acciones}>
-            <Pressable
-              onPress={onFavorito}
-              hitSlop={8}
-              style={s.corazon}
-              accessibilityRole="button"
-              accessibilityLabel={esFavorito ? 'Quitar de favoritos' : 'Agregar a favoritos'}
-            >
-              <MaterialCommunityIcons
-                name={esFavorito ? 'heart' : 'heart-outline'}
-                size={24}
-                color={esFavorito ? colores.error : colores.textoSuave}
+            <Boton
+              titulo="Ver detalle"
+              variante="claro"
+              onPress={onVerDetalle}
+              style={s.accion}
+            />
+            {lugar.modelo_url ? (
+              <Boton
+                titulo="Ver en AR"
+                variante="ar"
+                compacto
+                onPress={onVerAR}
+                style={s.accion}
               />
-            </Pressable>
-            <View style={s.botonesDerecha}>
-              {lugar.modelo_url ? (
-                <Pressable
-                  onPress={onVerAR}
-                  style={({ pressed }) => [s.verAR, pressed && { opacity: 0.8 }]}
-                  accessibilityRole="button"
-                  accessibilityLabel="Ver en AR"
-                >
-                  <MaterialCommunityIcons name="cube-scan" size={18} color={colores.primario} />
-                  <Text style={s.verARTexto}>Ver en AR</Text>
-                </Pressable>
-              ) : null}
-              <Pressable
-                onPress={onVerDetalle}
-                style={({ pressed }) => [s.detalle, pressed && { opacity: 0.8 }]}
-                accessibilityRole="button"
-              >
-                <Text style={s.detalleTexto}>Ver detalle</Text>
-              </Pressable>
-            </View>
+            ) : null}
           </View>
-        </View>
-      </Pressable>
-    </View>
+        </Pressable>
+      </Cristal>
+    </Animated.View>
   );
 }
 
@@ -164,6 +210,8 @@ export function FichaAR({
 export function CapaAR({ ficha }: { ficha: FichaViva }) {
   const { lugar, fijada, anclada, aviso, zona } = ficha;
   const ancho = calcularAnchoFicha(zona.ancho);
+  const { top } = useSafeAreaInsets();
+  const { anclaSobreBarra } = useEspacioBarra();
 
   const tarjeta = lugar ? (
     <FichaAR
@@ -183,10 +231,8 @@ export function CapaAR({ ficha }: { ficha: FichaViva }) {
   return (
     <View style={s.capa} onLayout={ficha.alMedirZona}>
       {aviso ? (
-        <View style={s.avisoContenedor}>
-          <Text style={s.aviso} accessibilityLiveRegion="polite">
-            {aviso}
-          </Text>
+        <View style={[s.avisoContenedor, { top: top + espacio.sm }]}>
+          <AvisoFlotante texto={aviso} icono="qrcode-remove" />
         </View>
       ) : null}
 
@@ -194,9 +240,11 @@ export function CapaAR({ ficha }: { ficha: FichaViva }) {
         <Animated.View style={[s.capa, { opacity: ficha.opacidad }]}>
           {anclada ? (
             <>
+              {/* Doble anillo sobre el QR: halo oscuro por fuera, turquesa por dentro. Las
+                  medidas se animan con el driver de JS (no llevan driver nativo). */}
               <Animated.View
                 style={[
-                  s.marco,
+                  s.marcoHalo,
                   {
                     left: ficha.marcoPos.x,
                     top: ficha.marcoPos.y,
@@ -204,7 +252,9 @@ export function CapaAR({ ficha }: { ficha: FichaViva }) {
                     height: ficha.marcoTam.y,
                   },
                 ]}
-              />
+              >
+                <View style={s.marco} />
+              </Animated.View>
               <Animated.View
                 onLayout={ficha.alMedirFicha}
                 style={[s.anclada, { width: ancho, transform: ficha.posFicha.getTranslateTransform() }]}
@@ -213,7 +263,7 @@ export function CapaAR({ ficha }: { ficha: FichaViva }) {
               </Animated.View>
             </>
           ) : (
-            <View style={s.abajo}>{tarjeta}</View>
+            <View style={[s.abajo, { bottom: anclaSobreBarra }]}>{tarjeta}</View>
           )}
         </Animated.View>
       ) : null}
@@ -221,85 +271,59 @@ export function CapaAR({ ficha }: { ficha: FichaViva }) {
   );
 }
 
+const GROSOR_ANILLO = 3;
+const GROSOR_HALO = 2;
+
 const s = StyleSheet.create({
   // Ocupa toda la zona de la cámara y deja pasar los toques a lo que haya debajo.
   capa: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, pointerEvents: 'box-none' },
   avisoContenedor: {
     position: 'absolute',
-    top: espacio.m,
     left: espacio.m,
     right: espacio.m,
     alignItems: 'center',
     pointerEvents: 'none',
   },
-  aviso: {
-    color: colores.primarioTexto,
-    fontSize: 14,
-    fontWeight: '600',
-    textAlign: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    paddingHorizontal: espacio.m,
-    paddingVertical: espacio.xs + 2,
-    borderRadius: 999,
-    overflow: 'hidden',
+  marcoHalo: {
+    position: 'absolute',
+    borderWidth: GROSOR_HALO,
+    borderColor: colores.haloMarco,
+    borderRadius: radios.m + GROSOR_HALO,
+    pointerEvents: 'none',
   },
   marco: {
-    position: 'absolute',
-    borderWidth: 3,
-    borderColor: colores.primarioTexto,
-    borderRadius: radio,
-    pointerEvents: 'none',
+    ...StyleSheet.absoluteFill,
+    borderWidth: GROSOR_ANILLO,
+    borderColor: colores.acentoSobreOscuro,
+    borderRadius: radios.m,
   },
   anclada: { position: 'absolute', left: 0, top: 0 },
   abajo: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: espacio.m,
     alignItems: 'center',
     pointerEvents: 'box-none',
   },
-  sombra: {
-    backgroundColor: colores.superficie,
-    borderRadius: radio,
-    elevation: 8,
-    shadowColor: '#000000',
-    shadowOpacity: 0.3,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
-  },
-  tarjeta: { flexDirection: 'row', borderRadius: radio },
-  franja: { width: 6, borderTopLeftRadius: radio, borderBottomLeftRadius: radio },
-  contenido: { flex: 1, padding: espacio.m - 2, gap: espacio.s - 2 },
+  tarjeta: { padding: espacio.m, gap: espacio.sm },
   encabezado: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
-  icono: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center' },
-  titulos: { flex: 1 },
-  nombre: { fontSize: 17, fontWeight: '700', color: colores.texto },
-  categoria: { fontSize: 13, color: colores.textoSuave },
-  cerrar: { padding: 2 },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.xs + 2 },
-  texto: { flex: 1, fontSize: 14, color: colores.textoSuave },
-  descripcion: { fontSize: 14, lineHeight: 20, color: colores.texto },
-  evento: { flex: 1, fontSize: 14, fontWeight: '600', color: colores.primario },
-  acciones: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
-  corazon: { padding: 4 },
-  botonesDerecha: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
-  verAR: {
-    flexDirection: 'row',
+  mosaico: {
+    width: LADO_MOSAICO,
+    height: LADO_MOSAICO,
+    borderRadius: radios.m,
+    borderWidth: 1.5,
+    borderColor: colores.textoSobreOscuro,
     alignItems: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderColor: colores.primario,
-    borderRadius: radio,
-    paddingVertical: 7,
-    paddingHorizontal: espacio.s + 2,
+    justifyContent: 'center',
   },
-  verARTexto: { color: colores.primario, fontWeight: '700', fontSize: 14 },
-  detalle: {
-    backgroundColor: colores.primario,
-    borderRadius: radio,
-    paddingVertical: 8,
-    paddingHorizontal: espacio.m,
-  },
-  detalleTexto: { color: colores.primarioTexto, fontWeight: '700', fontSize: 14 },
+  titulos: { flex: 1 },
+  nombre: { color: colores.textoSobreOscuro },
+  categoria: { color: colores.textoSuaveSobreOscuro },
+  cuerpo: { gap: espacio.xs },
+  fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
+  textoSuave: { flex: 1, color: colores.textoSuaveSobreOscuro },
+  descripcion: { color: colores.textoSobreOscuro },
+  evento: { flex: 1, color: colores.textoSobreOscuro },
+  acciones: { flexDirection: 'row', gap: espacio.s },
+  accion: { flex: 1 },
 });

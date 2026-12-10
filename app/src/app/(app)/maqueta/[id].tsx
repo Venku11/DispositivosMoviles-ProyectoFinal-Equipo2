@@ -6,20 +6,34 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { LugarDetalle } from '@guia/compartido';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { Alert, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
-import { Boton, MensajeError } from '@/componentes/Formulario';
-import { colores, espacio, radio } from '@/componentes/tema';
 import { api } from '@/lib/supabase';
+import { Aparecer, Presionable } from '@/ui/animaciones';
+import {
+  AvisoFlotante,
+  BarraProgreso,
+  Boton,
+  Cargando,
+  Cristal,
+  estiloCristal,
+  EstadoError,
+  EstadoVacio,
+  Tarjeta,
+  Teselado,
+} from '@/ui/componentes';
+import { useEspacioDock } from '@/ui/hooks';
+import {
+  alturas,
+  colores,
+  escalaFuenteMax,
+  espacio,
+  MARGEN_PANTALLA,
+  radios,
+  tipografia,
+  zIndex,
+} from '@/ui/tokens';
 
 // Versión fija de <model-viewer> (Apache 2.0) servida por jsDelivr. No usar "latest".
 const URL_MODEL_VIEWER =
@@ -85,7 +99,10 @@ function armarHtml(modeloUrl: string, nombre: string, escala: number): string {
 export default function PantallaAR() {
   const { id } = useLocalSearchParams<{ id: string }>();
   // Margen inferior para que la ficha y el botón no queden bajo la barra de navegación de Android.
-  const { bottom: margenInferior } = useSafeAreaInsets();
+  const dock = useEspacioDock();
+  // La cabecera es transparente: lo que flota arriba (progreso, error) empieza debajo de ella.
+  const { top } = useSafeAreaInsets();
+  const topContenido = top + ALTO_CABECERA + espacio.sm;
 
   // undefined = cargando, null = el lugar no existe (o ya no se puede ver).
   const [lugar, setLugar] = useState<LugarDetalle | null | undefined>(undefined);
@@ -197,38 +214,19 @@ export default function PantallaAR() {
 
   let contenido;
   if (error && lugar === undefined) {
-    contenido = (
-      <View style={s.centro}>
-        <MensajeError mensaje={error} />
-        <Boton titulo="Reintentar" variante="texto" onPress={() => void cargar()} />
-      </View>
-    );
+    contenido = <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   } else if (lugar === undefined) {
-    contenido = (
-      <View style={s.centro}>
-        <ActivityIndicator color={colores.primario} />
-      </View>
-    );
+    contenido = <Cargando />;
   } else if (lugar === null) {
-    contenido = (
-      <View style={s.centro}>
-        <Text style={s.mensaje}>Este lugar ya no está disponible.</Text>
-      </View>
-    );
+    contenido = <EstadoVacio icono="cube-off-outline" titulo="Este lugar ya no está disponible." />;
   } else if (!html) {
     contenido = (
-      <View style={s.centro}>
-        <MaterialCommunityIcons name="cube-off-outline" size={48} color={colores.textoSuave} />
-        <Text style={s.mensaje}>Este lugar todavía no tiene modelo 3D.</Text>
-      </View>
+      <EstadoVacio icono="cube-off-outline" titulo="Este lugar todavía no tiene modelo 3D." />
     );
   } else if (Platform.OS === 'web') {
     // react-native-webview no funciona en el navegador.
     contenido = (
-      <View style={s.centro}>
-        <MaterialCommunityIcons name="cellphone" size={48} color={colores.textoSuave} />
-        <Text style={s.mensaje}>La vista 3D está disponible en la app para Android.</Text>
-      </View>
+      <EstadoVacio icono="cellphone" titulo="La vista 3D está disponible en la app para Android." />
     );
   } else {
     contenido = (
@@ -245,94 +243,107 @@ export default function PantallaAR() {
         />
 
         {!modeloListo && !errorModelo && (
-          <View style={s.progreso} pointerEvents="none">
-            <Text style={s.progresoTexto}>Cargando modelo 3D… {Math.round(progreso * 100)} %</Text>
-            <View style={s.barra}>
-              <View style={[s.barraRelleno, { width: `${Math.round(progreso * 100)}%` }]} />
-            </View>
+          <View style={[s.progreso, { top: topContenido }]} pointerEvents="none">
+            <BarraProgreso
+              valor={progreso}
+              etiqueta={`Cargando modelo 3D… ${Math.round(progreso * 100)} %`}
+            />
           </View>
         )}
 
         {errorModelo && (
-          <View style={s.errorModelo}>
-            <MensajeError mensaje={errorModelo} />
-            <Boton titulo="Reintentar" variante="texto" onPress={reintentarModelo} />
-          </View>
+          <Tarjeta
+            variante="clay"
+            alta
+            padding={espacio.s}
+            style={[s.errorModelo, { top: topContenido }]}
+          >
+            <EstadoError compacto mensaje={errorModelo} onReintentar={reintentarModelo} />
+          </Tarjeta>
         )}
 
-        <View
-          style={[s.inferior, { paddingBottom: espacio.m + margenInferior }]}
-          pointerEvents="box-none"
-        >
+        <View style={[s.inferior, { bottom: dock }]} pointerEvents="box-none">
           <View style={s.acciones}>
-            <Pressable
-              style={({ pressed }) => [s.chip, pressed && { opacity: 0.8 }]}
+            <Presionable
               onPress={() => setFichaVisible((v) => !v)}
+              hitSlop={HIT_SLOP_CHIP}
               accessibilityRole="button"
               accessibilityLabel={fichaVisible ? 'Ocultar la ficha' : 'Mostrar la ficha'}
+              style={[cristalOscuro, s.chip]}
+              estiloInterior={s.chipInterior}
             >
               <MaterialCommunityIcons
                 name={fichaVisible ? 'chevron-down' : 'information-outline'}
                 size={18}
-                color={colores.primario}
+                color={colores.textoSobreOscuro}
               />
-              <Text style={s.chipTexto}>{fichaVisible ? 'Ocultar ficha' : 'Mostrar ficha'}</Text>
-            </Pressable>
+              <Text
+                style={[tipografia.etiqueta, s.chipTexto]}
+                maxFontSizeMultiplier={escalaFuenteMax.control}
+              >
+                {fichaVisible ? 'Ocultar ficha' : 'Mostrar ficha'}
+              </Text>
+            </Presionable>
           </View>
 
           {fichaVisible && (
-            <View style={s.ficha}>
-              <Text style={s.fichaNombre}>{lugar.nombre}</Text>
+            <Aparecer>
+              <Cristal tono="oscuro" radio={radios.l} style={s.ficha}>
+                <Text style={[tipografia.encabezado, s.fichaNombre]}>{lugar.nombre}</Text>
 
-              {lugar.categoria && (
-                <View style={s.fila}>
-                  <View
-                    style={[
-                      s.punto,
-                      { backgroundColor: lugar.categoria.color ?? colores.textoSuave },
-                    ]}
-                  />
-                  <Text style={s.categoria}>{lugar.categoria.nombre}</Text>
-                </View>
-              )}
+                {lugar.categoria && (
+                  <View style={s.fila}>
+                    <Teselado color={lugar.categoria.color} tamano={14} />
+                    <Text style={[tipografia.cuerpoChico, s.suave]}>{lugar.categoria.nombre}</Text>
+                  </View>
+                )}
 
-              {ubicacion !== '' && (
-                <View style={s.fila}>
-                  <MaterialCommunityIcons
-                    name="map-marker-outline"
-                    size={16}
-                    color={colores.textoSuave}
-                  />
-                  <Text style={s.ubicacion}>{ubicacion}</Text>
-                </View>
-              )}
+                {ubicacion !== '' && (
+                  <View style={s.fila}>
+                    <MaterialCommunityIcons
+                      name="map-marker-outline"
+                      size={16}
+                      color={colores.textoSuaveSobreOscuro}
+                    />
+                    <Text style={[tipografia.cuerpoChico, s.suave]}>{ubicacion}</Text>
+                  </View>
+                )}
 
-              {descripcion !== '' && (
-                <View>
-                  <Text
-                    style={s.descripcion}
-                    numberOfLines={descripcionLarga || !descripcionEsLarga ? undefined : 3}
-                  >
-                    {descripcion}
-                  </Text>
-                  {descripcionEsLarga && (
-                    <Pressable
-                      onPress={() => setDescripcionLarga((v) => !v)}
-                      accessibilityRole="button"
-                      hitSlop={8}
+                {descripcion !== '' && (
+                  <View>
+                    <Text
+                      style={[tipografia.cuerpoChico, s.descripcion]}
+                      numberOfLines={descripcionLarga || !descripcionEsLarga ? undefined : 3}
                     >
-                      <Text style={s.verMas}>{descripcionLarga ? 'Ver menos' : 'Ver más'}</Text>
-                    </Pressable>
-                  )}
-                </View>
-              )}
-            </View>
+                      {descripcion}
+                    </Text>
+                    {descripcionEsLarga && (
+                      <Presionable
+                        onPress={() => setDescripcionLarga((v) => !v)}
+                        conOnda
+                        accessibilityRole="button"
+                        accessibilityLabel={descripcionLarga ? 'Ver menos' : 'Ver más'}
+                        style={s.verMas}
+                        estiloInterior={s.verMasInterior}
+                      >
+                        <Text
+                          style={[tipografia.etiqueta, s.verMasTexto]}
+                          maxFontSizeMultiplier={escalaFuenteMax.control}
+                        >
+                          {descripcionLarga ? 'Ver menos' : 'Ver más'}
+                        </Text>
+                      </Presionable>
+                    )}
+                  </View>
+                )}
+              </Cristal>
+            </Aparecer>
           )}
 
           {Platform.OS === 'android' ? (
-            <Boton titulo="Ver en tu espacio" onPress={() => void verEnTuEspacio()} />
+            <Boton titulo="Ver en tu espacio" variante="ar" onPress={() => void verEnTuEspacio()} />
           ) : (
-            <Text style={s.avisoAR}>La realidad aumentada solo está disponible en Android.</Text>
+            <AvisoFlotante texto="La realidad aumentada solo está disponible en Android." />
           )}
         </View>
       </View>
@@ -350,84 +361,58 @@ export default function PantallaAR() {
 // Desde este largo, la descripción se recorta con "Ver más".
 const LARGO_DESCRIPCION_CORTA = 120;
 
+// Alto de la cabecera transparente del Stack en Android (Material: barra superior de 56 dp).
+const ALTO_CABECERA = 56;
+const HIT_SLOP_CHIP = { top: 4, bottom: 4 };
+// Material del chip de "Ocultar ficha": el mismo cristal oscuro de la ficha.
+const cristalOscuro = estiloCristal('oscuro', radios.pill);
+
 const s = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: espacio.m,
-    gap: espacio.m,
-  },
-  mensaje: { color: colores.textoSuave, textAlign: 'center' },
   visor: { flex: 1 },
   webview: { flex: 1, backgroundColor: colores.fondo },
   progreso: {
     position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    padding: espacio.m,
-    gap: espacio.xs,
-    backgroundColor: 'rgba(255, 255, 255, 0.85)',
+    left: MARGEN_PANTALLA,
+    right: MARGEN_PANTALLA,
+    zIndex: zIndex.velo,
   },
-  progresoTexto: { color: colores.texto, fontSize: 13, fontWeight: '600' },
-  barra: { height: 6, borderRadius: 3, backgroundColor: colores.borde, overflow: 'hidden' },
-  barraRelleno: { height: 6, backgroundColor: colores.primario },
   errorModelo: {
     position: 'absolute',
-    top: espacio.m,
-    left: espacio.m,
-    right: espacio.m,
-    alignItems: 'center',
-    gap: espacio.s,
-    padding: espacio.m,
-    borderRadius: radio,
-    backgroundColor: colores.superficie,
-    borderWidth: 1,
-    borderColor: colores.borde,
+    left: MARGEN_PANTALLA,
+    right: MARGEN_PANTALLA,
+    zIndex: zIndex.velo,
   },
+  // `bottom` sale de useEspacioDock en el render.
   inferior: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: 0,
-    padding: espacio.m,
+    paddingHorizontal: MARGEN_PANTALLA,
     gap: espacio.s,
+    zIndex: zIndex.panel,
   },
   acciones: { flexDirection: 'row', justifyContent: 'flex-end' },
-  chip: {
+  chip: { borderRadius: radios.pill },
+  chipInterior: {
+    minHeight: alturas.chip,
     flexDirection: 'row',
     alignItems: 'center',
     gap: espacio.xs,
     paddingHorizontal: espacio.m,
-    paddingVertical: espacio.s,
-    borderRadius: 999,
-    backgroundColor: colores.superficie,
-    borderWidth: 1,
-    borderColor: colores.borde,
+    borderRadius: radios.pill,
   },
-  chipTexto: { color: colores.primario, fontWeight: '600', fontSize: 13 },
-  ficha: {
-    padding: espacio.m,
-    gap: espacio.xs,
-    borderRadius: radio,
-    backgroundColor: colores.superficie,
-    borderWidth: 1,
-    borderColor: colores.borde,
-  },
-  fichaNombre: { fontSize: 20, fontWeight: '700', color: colores.texto },
+  chipTexto: { color: colores.textoSobreOscuro },
+  ficha: { padding: espacio.m, gap: espacio.xs },
+  fichaNombre: { color: colores.textoSobreOscuro },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
-  punto: { width: 10, height: 10, borderRadius: 5 },
-  categoria: { color: colores.texto, fontWeight: '600' },
-  ubicacion: { color: colores.textoSuave },
-  descripcion: { color: colores.texto, fontSize: 15, lineHeight: 22, marginTop: espacio.xs },
-  verMas: { color: colores.primario, fontWeight: '600', marginTop: espacio.xs },
-  avisoAR: {
-    color: colores.textoSuave,
-    textAlign: 'center',
-    backgroundColor: colores.superficie,
-    borderRadius: radio,
-    padding: espacio.s,
+  suave: { flexShrink: 1, color: colores.textoSuaveSobreOscuro },
+  descripcion: { color: colores.textoSobreOscuro, marginTop: espacio.xs },
+  verMas: { alignSelf: 'flex-start', borderRadius: radios.pill },
+  verMasInterior: {
+    minHeight: alturas.controlCompacto,
+    justifyContent: 'center',
+    paddingRight: espacio.m,
   },
+  verMasTexto: { color: colores.textoSobreOscuro, textDecorationLine: 'underline' },
 });
