@@ -1,13 +1,30 @@
 // Lista de lugares del panel: búsqueda, filtros por estado y categoría, y acciones rápidas.
 import { puede, type Categoria, type Lugar } from '@guia/compartido';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Cargando } from '../componentes/Guardias';
+import { Link, useNavigate } from 'react-router-dom';
+import { ImagenConRespaldo } from '../componentes/ImagenConRespaldo';
+import { Aviso, EncabezadoPagina, EstadoVacio, EsqueletoFilas, Icono, Insignia, Teselado } from '../componentes/ui';
 import { AccionesVistaPreviaLugar } from '../componentes/VistaPreviaLugar';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
 
 type Estado = 'todos' | 'publicados' | 'borradores';
+
+// Insignia de estado. Hace un pequeño "pop" solo cuando un lugar pasa de borrador a publicado
+// (no al cargar la lista). Es presentación: no interviene en la publicación.
+function InsigniaEstado({ publicado }: { publicado: boolean }) {
+  const [previo, setPrevio] = useState(publicado);
+  const [pop, setPop] = useState(false);
+  if (publicado !== previo) {
+    setPrevio(publicado);
+    setPop(publicado);
+  }
+  return (
+    <span className={`lg-estado${pop ? ' lg-pop' : ''}`} onAnimationEnd={() => setPop(false)}>
+      <Insignia tono={publicado ? 'exito' : 'aviso'}>{publicado ? 'Publicado' : 'Borrador'}</Insignia>
+    </span>
+  );
+}
 
 export function Lugares() {
   const navigate = useNavigate();
@@ -17,6 +34,7 @@ export function Lugares() {
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [categoriasFallidas, setCategoriasFallidas] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState<string | null>(null); // id del lugar en proceso
 
@@ -40,10 +58,19 @@ export function Lugares() {
     }
   }, [estado, categoriaId, busqueda]);
 
-  // Las categorías se cargan una sola vez.
-  useEffect(() => {
-    api.categorias.listar().then(setCategorias).catch(() => {});
+  // Las categorías se cargan una sola vez (y de nuevo si la persona pulsa "Reintentar").
+  const cargarCategorias = useCallback(() => {
+    api.categorias
+      .listar()
+      .then((lista) => {
+        setCategorias(lista);
+        setCategoriasFallidas(false);
+      })
+      .catch(() => setCategoriasFallidas(true));
   }, []);
+  useEffect(() => {
+    cargarCategorias();
+  }, [cargarCategorias]);
 
   // Recarga al cambiar un filtro (con una pequeña espera al teclear en el buscador).
   useEffect(() => {
@@ -96,165 +123,195 @@ export function Lugares() {
     }
   }
 
-  const nombreCategoria = new Map(categorias.map((c) => [c.id, c.nombre] as const));
+  const categoriaPorId = new Map(categorias.map((c) => [c.id, c] as const));
   const hayFiltros = busqueda.trim() !== '' || estado !== 'todos' || categoriaId !== null;
 
   return (
     <>
-      <header className="encabezado">
-        <div className="lugares-barra">
-          <div>
-            <h1>Lugares</h1>
-            <p className="suave">
-              {lugares
-                ? `${lugares.length} ${lugares.length === 1 ? 'lugar' : 'lugares'}`
-                : 'Cargando…'}
-            </p>
-          </div>
-          {puede.editarContenido(perfil) && (
+      <EncabezadoPagina
+        titulo="Lugares"
+        subtitulo={
+          lugares ? `${lugares.length} ${lugares.length === 1 ? 'lugar' : 'lugares'}` : undefined
+        }
+        acciones={
+          puede.editarContenido(perfil) && (
             <button className="boton" onClick={() => navigate('/lugares/nuevo')}>
               Nuevo lugar
             </button>
-          )}
-        </div>
-      </header>
+          )
+        }
+      />
 
-      <section className="tarjeta">
-        <div className="formulario lugares-filtros" role="search">
-          <label className="lugares-campo lugares-campo-ancho">
-            <span className="suave">Buscar</span>
-            <input
-              type="search"
-              value={busqueda}
-              onChange={(e) => setBusqueda(e.target.value)}
-              placeholder="Nombre del lugar"
-            />
-          </label>
-          <label className="lugares-campo">
-            <span className="suave">Estado</span>
-            <select value={estado} onChange={(e) => setEstado(e.target.value as Estado)}>
-              <option value="todos">Todos</option>
-              <option value="publicados">Publicados</option>
-              <option value="borradores">Borradores</option>
-            </select>
-          </label>
-          <label className="lugares-campo">
-            <span className="suave">Categoría</span>
-            <select
-              value={categoriaId ?? ''}
-              onChange={(e) =>
-                setCategoriaId(e.target.value === '' ? null : Number(e.target.value))
-              }
-            >
-              <option value="">Todas</option>
-              {categorias.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.nombre}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </section>
+      <div className="formulario lugares-filtros lg-filtros" role="search">
+        <label className="lugares-campo lugares-campo-ancho">
+          <span>Buscar</span>
+          <input
+            type="search"
+            value={busqueda}
+            onChange={(e) => setBusqueda(e.target.value)}
+            placeholder="Nombre del lugar"
+          />
+        </label>
+        <label className="lugares-campo">
+          <span>Estado</span>
+          <select value={estado} onChange={(e) => setEstado(e.target.value as Estado)}>
+            <option value="todos">Todos</option>
+            <option value="publicados">Publicados</option>
+            <option value="borradores">Borradores</option>
+          </select>
+        </label>
+        <label className="lugares-campo">
+          <span>Categoría</span>
+          <select
+            value={categoriaId ?? ''}
+            onChange={(e) => setCategoriaId(e.target.value === '' ? null : Number(e.target.value))}
+          >
+            <option value="">Todas</option>
+            {categorias.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {categoriasFallidas && (
+        <Aviso tipo="aviso" accion={{ texto: 'Reintentar', alPulsar: cargarCategorias }}>
+          No se pudieron cargar las categorías. El filtro y la columna Categoría pueden verse incompletos.
+        </Aviso>
+      )}
 
       {error && (
-        <p className="error" role="alert">
+        <Aviso
+          tipo="error"
+          accion={{
+            texto: lugares ? 'Recargar lista' : 'Reintentar',
+            alPulsar: () => void cargar(),
+          }}
+        >
           {error}
-        </p>
+        </Aviso>
       )}
 
-      {!lugares && !error && <Cargando />}
+      {!lugares && !error && <EsqueletoFilas filas={6} />}
 
-      {lugares && (
-        <section className="tarjeta">
-          {lugares.length === 0 ? (
-            <p className="suave">
-              {hayFiltros
-                ? 'No hay lugares que coincidan con los filtros.'
-                : 'Todavía no hay lugares. Crea el primero con "Nuevo lugar".'}
-            </p>
+      {lugares &&
+        (lugares.length === 0 ? (
+          hayFiltros ? (
+            <EstadoVacio
+              titulo="Sin resultados"
+              texto="Ningún lugar coincide con los filtros. Prueba con otra búsqueda, estado o categoría."
+            />
           ) : (
-            <div className="lugares-tabla-contenedor">
-              <table className="lugares-tabla">
-                <thead>
-                  <tr>
-                    <th>Lugar</th>
-                    <th>Categoría</th>
-                    <th>Ubicación</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {lugares.map((lugar) => {
-                    const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
-                    const enProceso = ocupado === lugar.id;
-                    return (
-                      <tr key={lugar.id}>
-                        <td>
-                          <div className="lugar-celda">
-                            {lugar.foto_portada_url ? (
-                              <img
-                                className="lugar-miniatura"
-                                src={lugar.foto_portada_url}
-                                alt=""
-                              />
-                            ) : (
-                              <span className="lugar-miniatura" aria-hidden="true" />
-                            )}
-                            <strong>{lugar.nombre}</strong>
-                          </div>
-                        </td>
-                        <td>{nombreCategoria.get(lugar.categoria_id ?? -1) ?? '—'}</td>
-                        <td>{ubicacion || '—'}</td>
-                        <td>
-                          {lugar.publicado ? (
-                            <span className="insignia insignia-publicado">Publicado</span>
+            <EstadoVacio
+              titulo="Todavía no hay lugares"
+              texto="Crea el primero para que aparezca en el catálogo de la app."
+              accion={
+                puede.editarContenido(perfil) ? (
+                  <button className="boton" onClick={() => navigate('/lugares/nuevo')}>
+                    Crear el primer lugar
+                  </button>
+                ) : undefined
+              }
+            />
+          )
+        ) : (
+          <div className="lugares-tabla-contenedor lg-tabla-contenedor">
+            <table className="lugares-tabla">
+              <thead>
+                <tr>
+                  <th scope="col">Lugar</th>
+                  <th scope="col">Categoría</th>
+                  <th scope="col">Ubicación</th>
+                  <th scope="col">Estado</th>
+                  <th scope="col">Acciones</th>
+                </tr>
+              </thead>
+              <tbody>
+                {lugares.map((lugar) => {
+                  const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
+                  const enProceso = ocupado === lugar.id;
+                  const categoria = categoriaPorId.get(lugar.categoria_id ?? -1);
+                  return (
+                    <tr key={lugar.id}>
+                      <td>
+                        <div className="lugar-celda">
+                          {lugar.foto_portada_url ? (
+                            <ImagenConRespaldo
+                              className="lugar-miniatura"
+                              src={lugar.foto_portada_url}
+                              alt=""
+                            />
                           ) : (
-                            <span className="insignia insignia-borrador">Borrador</span>
+                            <span className="lugar-miniatura" aria-hidden="true" />
                           )}
-                        </td>
-                        <td>
-                          <div className="lugares-acciones">
-                            <AccionesVistaPreviaLugar id={lugar.id} />
-                            {puede.editarContenido(perfil) && (
-                              <button
-                                className="boton-texto"
-                                disabled={enProceso}
-                                onClick={() => navigate(`/lugares/${lugar.id}`)}
-                              >
-                                Editar
-                              </button>
-                            )}
-                            {puede.publicar(perfil) && (
-                              <button
-                                className="boton-texto"
-                                disabled={enProceso}
-                                onClick={() => void alternarPublicacion(lugar)}
-                              >
-                                {lugar.publicado ? 'Ocultar' : 'Publicar'}
-                              </button>
-                            )}
-                            {puede.borrar(perfil) && (
-                              <button
-                                className="boton-texto lugares-borrar"
-                                disabled={enProceso}
-                                onClick={() => void borrar(lugar)}
-                              >
-                                Borrar
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-      )}
+                          {puede.editarContenido(perfil) ? (
+                            <Link className="lg-nombre" to={`/lugares/${lugar.id}`}>
+                              {lugar.nombre}
+                            </Link>
+                          ) : (
+                            <strong>{lugar.nombre}</strong>
+                          )}
+                        </div>
+                      </td>
+                      <td>
+                        {categoria ? (
+                          <span className="lg-categoria">
+                            <Teselado color={categoria.color} />
+                            {categoria.nombre}
+                          </span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
+                      <td>{ubicacion || '—'}</td>
+                      <td>
+                        <InsigniaEstado publicado={lugar.publicado} />
+                      </td>
+                      <td>
+                        <div className="lg-acciones">
+                          {puede.editarContenido(perfil) && (
+                            <button
+                              className="boton-secundario boton-compacto"
+                              disabled={enProceso}
+                              aria-label={`Editar ${lugar.nombre}`}
+                              onClick={() => navigate(`/lugares/${lugar.id}`)}
+                            >
+                              <Icono nombre="editar" tam={16} />
+                              Editar
+                            </button>
+                          )}
+                          <AccionesVistaPreviaLugar id={lugar.id} />
+                          {puede.publicar(perfil) && (
+                            <button
+                              className="boton-texto"
+                              disabled={enProceso}
+                              aria-label={`${lugar.publicado ? 'Ocultar' : 'Publicar'} ${lugar.nombre}`}
+                              onClick={() => void alternarPublicacion(lugar)}
+                            >
+                              {lugar.publicado ? 'Ocultar' : 'Publicar'}
+                            </button>
+                          )}
+                          {puede.borrar(perfil) && (
+                            <button
+                              className="boton-texto lg-borrar"
+                              disabled={enProceso}
+                              aria-label={`Borrar ${lugar.nombre}`}
+                              onClick={() => void borrar(lugar)}
+                            >
+                              Borrar
+                            </button>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        ))}
     </>
   );
 }

@@ -11,20 +11,48 @@ import {
   ZONAS_MAQUETA,
 } from '../../../app/src/lib/maquetaCampus';
 import { api } from '../lib/supabase';
+import { ImagenConRespaldo } from './ImagenConRespaldo';
+import { Aviso, Esqueleto, Icono } from './ui';
 
 type Modo = '3d' | 'ar';
 const COLOR_CAMPUS = '#742143';
 
-export function AccionesVistaPreviaLugar({ id }: { id: string }) {
+/**
+ * Botones "Ver 3D" y "Ver en AR" que abren la vista previa del lugar.
+ * `variante="fila"` (por defecto): texto compacto para tablas. `variante="principal"`: botones completos
+ * (tonal y turquesa de AR) para una vista con un solo lugar, como el formulario.
+ */
+export function AccionesVistaPreviaLugar({
+  id,
+  variante = 'fila',
+}: {
+  id: string;
+  variante?: 'fila' | 'principal';
+}) {
   const [modo, setModo] = useState<Modo | null>(null);
+  const principal = variante === 'principal';
   return (
     <>
-      <button type="button" className="boton-texto" aria-haspopup="dialog" onClick={() => setModo('3d')}>
-        Ver 3D
-      </button>
-      <button type="button" className="boton-texto" aria-haspopup="dialog" onClick={() => setModo('ar')}>
-        Ver en AR
-      </button>
+      <span className="lg-vista-previa" role="group" aria-label="Vista previa">
+        <button
+          type="button"
+          className={principal ? 'boton-secundario' : 'boton-texto'}
+          aria-haspopup="dialog"
+          onClick={() => setModo('3d')}
+        >
+          <Icono nombre="cubo" tam={principal ? 20 : 16} />
+          Ver 3D
+        </button>
+        <button
+          type="button"
+          className={principal ? 'boton-ar' : 'boton-texto lg-ar-texto'}
+          aria-haspopup="dialog"
+          onClick={() => setModo('ar')}
+        >
+          <Icono nombre="ar" tam={principal ? 20 : 16} />
+          Ver en AR
+        </button>
+      </span>
       {modo && <VistaPreviaLugar key={id} id={id} modo={modo} alCerrar={() => setModo(null)} />}
     </>
   );
@@ -75,9 +103,14 @@ function VistaPreviaLugar({ id, modo, alCerrar }: { id: string; modo: Modo; alCe
           Cerrar
         </button>
       </header>
-      {error && <p className="error" role="alert">{error}</p>}
-      {lugar === undefined && !error && <p role="status">Cargando lugar…</p>}
-      {lugar === null && <p>Este lugar ya no está disponible.</p>}
+      {error && <Aviso tipo="error">{error}</Aviso>}
+      {lugar === undefined && !error && (
+        <div role="status" aria-busy="true">
+          <span className="solo-lector">Cargando lugar…</span>
+          <Esqueleto className="vista-previa-esqueleto" />
+        </div>
+      )}
+      {lugar === null && <Aviso tipo="info">Este lugar ya no está disponible.</Aviso>}
       {lugar && <ContenidoVistaPrevia lugar={lugar} modo={modo} />}
     </dialog>
   );
@@ -128,12 +161,14 @@ function ContenidoVistaPrevia({ lugar, modo }: { lugar: LugarDetalle; modo: Modo
           srcDoc={escena}
         />
       )}
-      {modo === '3d' && !zona && <p className="suave">Este lugar todavía no tiene un espacio asignado en la maqueta.</p>}
+      {modo === '3d' && !zona && (
+        <Aviso tipo="info">Este lugar todavía no tiene un espacio asignado en la maqueta.</Aviso>
+      )}
       {modo === 'ar' && modelo && modelo === modeloFallido && (
-        <p className="suave" role="status">No se pudo cargar el modelo. Se muestra la vista 3D de respaldo.</p>
+        <Aviso tipo="aviso">No se pudo cargar el modelo. Se muestra la vista 3D de respaldo.</Aviso>
       )}
       <div className="vista-previa-ficha">
-        {portada && <img src={portada} alt={`Portada de ${lugar.nombre}`} />}
+        {portada && <ImagenConRespaldo src={portada} alt={`Portada de ${lugar.nombre}`} />}
         <div>
           {ubicacion && <p className="suave">{ubicacion}</p>}
           {lugar.descripcion && <p>{lugar.descripcion}</p>}
@@ -214,7 +249,7 @@ function VisorModelo({ url, portada, nombre, escala, alFallar }: {
           'auto-rotate': '',
           scale: `${escala} ${escala} ${escala}`,
         },
-        <button type="button" slot="ar-button" className="boton vista-previa-activar-ar">
+        <button type="button" slot="ar-button" className="boton-ar vista-previa-activar-ar">
           Ver en mi espacio
         </button>,
       )}

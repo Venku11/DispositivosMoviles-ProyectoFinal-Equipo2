@@ -2,6 +2,7 @@ import { puede } from '@guia/compartido';
 import { useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { Cargando } from '../componentes/Guardias';
+import { Aviso, Teselado } from '../componentes/ui';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
 
@@ -42,7 +43,11 @@ export function IniciarSesion() {
 
   return (
     <div className="acceso">
-      <form className="tarjeta formulario" onSubmit={enviar} noValidate>
+      <form className="tarjeta formulario acceso-tarjeta" onSubmit={enviar} noValidate>
+        <div className="acceso-marca">
+          <Teselado tam={28} />
+          <span>Guía UPIIT</span>
+        </div>
         <h1>{modoRecuperar ? 'Recuperar contraseña' : 'Panel de la guía'}</h1>
         <p className="suave">
           {modoRecuperar
@@ -63,8 +68,8 @@ export function IniciarSesion() {
           </label>
         )}
 
-        {error && <p className="error" role="alert">{error}</p>}
-        {aviso && <p className="exito" role="status">{aviso}</p>}
+        {error && <Aviso tipo="error">{error}</Aviso>}
+        {aviso && <Aviso tipo="exito">{aviso}</Aviso>}
 
         <button className="boton" disabled={enviando}>
           {enviando ? 'Un momento…' : modoRecuperar ? 'Enviar enlace' : 'Entrar'}

@@ -1,0 +1,155 @@
+/*
+  Tokens del panel. Es el ÚNICO archivo que define valores (hex, rgba, medidas).
+  Misma identidad que la app (paleta B "Tinta Politécnica"): los valores salen de
+  app/src/ui/tokens/colores.ts, sombras.ts y movimiento.ts, adaptados a escritorio (Operate).
+
+  Tres matices con rol fijo: índigo estructura y actúa; guinda es la identidad
+  (marca, eventos, rol admin); turquesa es SOLO realidad aumentada.
+  Solo tema claro: no hay bloque prefers-color-scheme: dark a propósito.
+*/
+:root {
+  color-scheme: light;
+
+  /* Índigo: estructura y acción */
+  --indigo: #26357A;
+  --indigo-presionado: #1B2760;
+  --indigo-brillo: #33459B;
+  --indigo-suave: #E1E6F8;
+  /* Guinda IPN: identidad (marca, eventos, rol admin). Nunca botón primario */
+  --guinda: #742143;
+  --guinda-suave: #F6E6EC;
+  /* Turquesa: SOLO realidad aumentada. Como texto o gráfico sobre claro, usar --ar-sobre-claro */
+  --ar: #00B8A9;
+  --ar-tinta: #032B27;
+  --ar-sobre-claro: #00776D;
+  --ar-sobre-oscuro: #5BE0D3;
+  /* Neutros tintados de índigo */
+  --fondo: #F2F4FA;
+  --superficie: #FFFFFF;
+  --superficie-tenue: #F6F8FD;
+  --superficie-suave: #E8ECF7;
+  --tinta: #141A33;
+  --tinta-suave: #535B78;
+  --linea: #DCE1F0;          /* divisores decorativos (1.19:1): no sirve de contorno de control */
+  --linea-campo: #737C9E;    /* contorno de controles (4.11:1 sobre blanco) */
+  --esqueleto: #E4E8F4;
+  /* Semánticos (siempre acompañados de texto o ícono, nunca solo color) */
+  --exito: #17714A;   --exito-suave: #E3F3EA;
+  --error: #B3261E;   --error-suave: #FDECEA;
+  --aviso: #8A5A00;   --aviso-suave: #FFF3D6;
+  /* Sobre oscuro (cristal oscuro, visor) */
+  --sobre-oscuro: #FFFFFF;
+  --sobre-oscuro-suave: #D5DAF0;
+  /* Cristal y velo */
+  --cristal-claro: rgba(255, 255, 255, 0.86);
+  --cristal-claro-borde: rgba(255, 255, 255, 0.75);
+  --cristal-oscuro: rgba(20, 26, 51, 0.78);
+  --cristal-oscuro-borde: rgba(255, 255, 255, 0.16);
+  --velo: rgba(10, 14, 36, 0.62);
+  --anillo-foco: rgba(38, 53, 122, 0.16);
+
+  /* Tipografía: fuente del sistema, pesos 400/500/700 */
+  --fuente: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --t-titulo: 700 1.625rem/2rem var(--fuente);            /* 26/32, letter-spacing -0.2px */
+  --t-encabezado: 700 1.25rem/1.625rem var(--fuente);     /* 20/26 */
+  --t-subtitulo: 700 1.0625rem/1.5rem var(--fuente);      /* 17/24 */
+  --t-cuerpo: 400 1rem/1.5rem var(--fuente);              /* 16/24: formularios y prosa */
+  --t-cuerpo-chico: 400 0.875rem/1.25rem var(--fuente);   /* 14/20: tablas y ayudas */
+  --t-etiqueta: 500 0.875rem/1.25rem var(--fuente);       /* 14/20, letter-spacing .1px */
+  --t-boton: 700 0.9375rem/1.375rem var(--fuente);        /* 15/22 en escritorio (app: 16) */
+  --t-etiqueta-chica: 500 0.75rem/1rem var(--fuente);     /* 12/16, letter-spacing .3px; mínimo absoluto */
+
+  /* Espaciado (cuadrícula de 8 con medios pasos de 4) */
+  --e-xxs: 2px; --e-xs: 4px; --e-s: 8px; --e-sm: 12px; --e-m: 16px;
+  --e-ml: 20px; --e-l: 24px; --e-xl: 32px; --e-xxl: 48px;
+
+  /* Radios (iguales a la app) */
+  --r-s: 8px; --r-m: 12px; --r-campo: 14px; --r-l: 20px; --r-xl: 28px; --r-pill: 999px;
+
+  /* Medidas de escritorio (Operate): la app usa 52 por el pulgar, aquí 44 */
+  --alto-campo: 44px; --alto-boton: 44px; --alto-boton-compacto: 36px; --alto-fila: 56px;
+  --ancho-lateral: 248px; --ancho-contenido: 1200px;
+
+  /* Arcilla (de sombras.ts): solo en lo que se toca. Siempre con desplazamiento y desenfoque */
+  --degradado-tarjeta: linear-gradient(180deg, var(--superficie) 0%, var(--superficie-tenue) 100%);
+  --degradado-boton: linear-gradient(180deg, var(--indigo-brillo) 0%, var(--indigo) 100%);
+  --degradado-boton-hover: linear-gradient(180deg, color-mix(in srgb, var(--indigo-brillo) 86%, white) 0%, var(--indigo-brillo) 100%);
+  --degradado-boton-hundido: linear-gradient(180deg, var(--indigo) 0%, var(--indigo-presionado) 100%);
+  --degradado-ar: linear-gradient(180deg, #19C6B8 0%, #00B8A9 55%, #00A396 100%);
+  --degradado-ar-hover: linear-gradient(180deg, #4AD6CA 0%, #19C6B8 55%, #00B8A9 100%);
+  --arcilla-tarjeta: 0 8px 20px -4px rgba(38, 53, 122, 0.18), inset 0 2px 2px rgba(255, 255, 255, 0.95), inset 0 -3px 6px rgba(38, 53, 122, 0.08);
+  --arcilla-tarjeta-alta: 0 14px 30px -6px rgba(38, 53, 122, 0.26), inset 0 2px 2px rgba(255, 255, 255, 0.95), inset 0 -3px 6px rgba(38, 53, 122, 0.08);
+  --arcilla-boton: 0 8px 16px -2px rgba(38, 53, 122, 0.38), inset 0 2px 2px rgba(255, 255, 255, 0.30), inset 0 -3px 6px rgba(10, 16, 52, 0.35);
+  --arcilla-ar: 0 8px 16px -2px rgba(0, 120, 110, 0.38), inset 0 2px 2px rgba(255, 255, 255, 0.35), inset 0 -3px 6px rgba(0, 70, 64, 0.30);
+  --arcilla-suave: 0 4px 10px -2px rgba(38, 53, 122, 0.16), inset 0 1px 1px rgba(255, 255, 255, 0.9);
+  --arcilla-hundido: 0 2px 4px -1px rgba(38, 53, 122, 0.30), inset 0 3px 6px rgba(10, 16, 52, 0.35);
+  /* Cristal: alfa + borde + sombra, sin backdrop-filter */
+  --cristal-claro-sombra: 0 8px 24px -6px rgba(20, 26, 51, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  --cristal-oscuro-sombra: 0 10px 28px -8px rgba(5, 8, 25, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  /* Superficie opaca flotante (diálogo): detrás no hay contenido vivo, no es cristal */
+  --sombra-dialogo: 0 24px 48px -12px rgba(20, 26, 51, 0.35);
+
+  /* Movimiento: solo transform, opacity y colores de hover */
+  --d-presion: 90ms; --d-rapida: 150ms; --d-normal: 220ms; --d-lenta: 320ms;
+  --curva-entrada: cubic-bezier(0.16, 1, 0.3, 1);
+  --curva-salida: cubic-bezier(0.7, 0, 0.84, 0);
+
+  /* Íconos de avisos (Material Design Icons, trazo único), usados como máscara */
+  --icono-alerta: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11,15H13V17H11V15M11,7H13V13H11V7M12,2C6.47,2 2,6.5 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20Z'/%3E%3C/svg%3E");
+  --icono-exito: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2C6.5 2 2 6.5 2 12S6.5 22 12 22 22 17.5 22 12 17.5 2 12 2M12 20C7.59 20 4 16.41 4 12S7.59 4 12 4 20 7.59 20 12 16.41 20 12 20M16.59 7.58L10 14.17L7.41 11.59L6 13L10 17L18 9L16.59 7.58Z'/%3E%3C/svg%3E");
+  --icono-info: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z'/%3E%3C/svg%3E");
+
+  /* Alias heredados: ninguna regla ni página anterior se rompe */
+  --primario: var(--indigo);
+  --primario-suave: var(--indigo-suave);
+  --primario-texto: #FFFFFF;
+  --texto: var(--tinta);
+  --texto-suave: var(--tinta-suave);
+  --borde: var(--linea);
+  --exito-fondo: var(--exito-suave);
+  --error-fondo: var(--error-suave);
+  --radio: var(--r-m);
+  --sombra: none; /* la tarjeta base es plana */
+
+  /* Nombres semánticos largos (mismo valor que los de arriba) */
+  --color-primario: var(--indigo);
+  --color-primario-presionado: var(--indigo-presionado);
+  --color-primario-suave: var(--indigo-suave);
+  --color-secundario: var(--guinda);
+  --color-secundario-suave: var(--guinda-suave);
+  --color-acento: var(--ar);
+  --color-acento-sobre-claro: var(--ar-sobre-claro);
+  --color-fondo: var(--fondo);
+  --color-superficie: var(--superficie);
+  --color-superficie-suave: var(--superficie-suave);
+  --color-texto: var(--tinta);
+  --color-texto-suave: var(--tinta-suave);
+  --color-borde: var(--linea);
+  --color-borde-campo: var(--linea-campo);
+  --color-exito: var(--exito);   --color-exito-claro: var(--exito-suave);
+  --color-error: var(--error);   --color-error-claro: var(--error-suave);
+  --color-aviso: var(--aviso);   --color-aviso-claro: var(--aviso-suave);
+  --espacio-xs: var(--e-xs); --espacio-s: var(--e-s); --espacio-sm: var(--e-sm);
+  --espacio-m: var(--e-m); --espacio-l: var(--e-l); --espacio-xl: var(--e-xl);
+  --radio-s: var(--r-s); --radio-m: var(--r-m); --radio-campo: var(--r-campo);
+  --radio-l: var(--r-l); --radio-xl: var(--r-xl); --radio-pill: var(--r-pill);
+  --sombra-clay: var(--arcilla-tarjeta);
+  --sombra-clay-ligera: var(--arcilla-suave);
+  --sombra-cristal: var(--cristal-claro-sombra);
+  --duracion-presion: var(--d-presion); --duracion-rapida: var(--d-rapida);
+  --duracion-normal: var(--d-normal);   --duracion-lenta: var(--d-lenta);
+  --texto-titulo: var(--t-titulo);       --texto-encabezado: var(--t-encabezado);
+  --texto-subtitulo: var(--t-subtitulo); --texto-cuerpo: var(--t-cuerpo);
+  --texto-cuerpo-chico: var(--t-cuerpo-chico); --texto-etiqueta: var(--t-etiqueta);
+}
+
+/* Impresión (tarjetas QR): tinta y líneas de alto contraste sobre blanco. Las reglas están en impresion.css */
+@media print {
+  :root {
+    --fondo: #FFFFFF;
+    --superficie: #FFFFFF;
+    --tinta: #000000;
+    --tinta-suave: #444444;
+    --linea: #999999;
+  }
+}

@@ -3,12 +3,15 @@
 import { puede } from '@guia/compartido';
 import type { ReactNode } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { EstadoVacio, Teselado } from './ui';
 import { useSesion } from '../contexto/Sesion';
 
 export function Cargando() {
   return (
     <div className="centrado" role="status" aria-live="polite">
-      <div className="girador" aria-hidden="true" />
+      <span className="cargando-pulso" aria-hidden="true">
+        <Teselado tam={36} />
+      </span>
       <span>Cargando…</span>
     </div>
   );
@@ -30,8 +33,12 @@ export function RequiereAdmin({ children }: { children: ReactNode }) {
   if (perfil?.rol !== 'admin') {
     return (
       <section className="tarjeta">
-        <h2>Solo para administradores</h2>
-        <p className="suave">Tu cuenta de guía no tiene acceso a esta sección.</p>
+        {/* La tesela guinda marca el rol de administrador (identidad). */}
+        <EstadoVacio
+          titulo="Solo para administradores"
+          texto="Tu cuenta de guía no tiene acceso a esta sección."
+          color="#742143"
+        />
       </section>
     );
   }

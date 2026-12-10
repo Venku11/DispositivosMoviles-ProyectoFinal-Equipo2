@@ -10,7 +10,7 @@ import {
   type Rol,
 } from '@guia/compartido';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Cargando } from '../componentes/Guardias';
+import { Aviso, EncabezadoPagina, EstadoVacio, Esqueleto } from '../componentes/ui';
 import { api } from '../lib/supabase';
 
 const PERIODOS = [7, 30, 90] as const;
@@ -94,34 +94,32 @@ export function Estadisticas() {
 
   return (
     <>
-      <header className="encabezado estad-encabezado">
-        <div>
-          <h1>Estadísticas</h1>
-          <p className="suave">
-            Visitas registradas desde la app: catálogo, código QR, mapa y realidad aumentada.
-          </p>
-        </div>
-        <div className="estad-actualizar">
-          {actualizadoEn && (
-            <span className="suave">Actualizado a las {hora.format(actualizadoEn)}</span>
-          )}
-          <button
-            className="boton-secundario"
-            onClick={() => void cargar()}
-            disabled={actualizando}
-          >
-            {actualizando ? 'Actualizando…' : 'Actualizar'}
-          </button>
-        </div>
-      </header>
+      <EncabezadoPagina
+        titulo="Estadísticas"
+        subtitulo="Visitas registradas desde la app: catálogo, código QR, mapa y realidad aumentada."
+        acciones={
+          <div className="estad-actualizar">
+            {actualizadoEn && (
+              <span className="suave">Actualizado a las {hora.format(actualizadoEn)}</span>
+            )}
+            <button
+              className="boton-secundario"
+              onClick={() => void cargar()}
+              disabled={actualizando}
+            >
+              {actualizando ? 'Actualizando…' : 'Actualizar'}
+            </button>
+          </div>
+        }
+      />
 
       {error && (
-        <p className="error" role="alert">
+        <Aviso tipo="error" accion={{ texto: 'Reintentar', alPulsar: () => void cargar() }}>
           {error}
-        </p>
+        </Aviso>
       )}
 
-      {!datos && !error && <Cargando />}
+      {!datos && !error && <EsqueletoEstadisticas />}
 
       {datos && (
         <div className={`estad-contenido${actualizando ? ' estad-recargando' : ''}`}>
@@ -163,7 +161,7 @@ function Resumen({ resumen }: { resumen: ResumenEstadisticas }) {
   ];
 
   const origenes = (Object.keys(NOMBRE_ORIGEN) as OrigenVisita[])
-    .map((o) => ({ nombre: NOMBRE_ORIGEN[o], valor: resumen.visitas_por_origen[o] ?? 0 }))
+    .map((o) => ({ nombre: NOMBRE_ORIGEN[o], valor: resumen.visitas_por_origen[o] ?? 0, ar: o === 'ar' }))
     .sort((a, b) => b.valor - a.valor);
 
   const roles = (['visitante', 'guia', 'admin'] as Rol[]).map((r) => ({
@@ -174,8 +172,8 @@ function Resumen({ resumen }: { resumen: ResumenEstadisticas }) {
   return (
     <>
       <section className="indicadores estad-indicadores" aria-label="Resumen general">
-        {indicadores.map((i) => (
-          <div key={i.etiqueta} className="tarjeta indicador">
+        {indicadores.map((i, n) => (
+          <div key={i.etiqueta} className={`indicador${n === 0 ? ' estad-kpi-principal' : ''}`}>
             <span className="estad-indicador-valor">{numero.format(i.valor)}</span>
             <span className="suave">{i.etiqueta}</span>
           </div>
@@ -186,11 +184,10 @@ function Resumen({ resumen }: { resumen: ResumenEstadisticas }) {
         <section className="tarjeta">
           <h2>Visitas por origen</h2>
           <p className="suave estad-subtitulo">Desde dónde abrieron el lugar (histórico)</p>
-          <ListaMedidores filas={origenes} mostrarPorcentaje />
+          <ListaMedidores filas={origenes} mostrarPorcentaje conEstadoVacio />
         </section>
         <section className="tarjeta">
           <h2>Usuarios por rol</h2>
-          <p className="suave estad-subtitulo">Cuentas registradas</p>
           <ListaMedidores filas={roles} />
         </section>
       </div>
@@ -202,13 +199,24 @@ function Resumen({ resumen }: { resumen: ResumenEstadisticas }) {
 function ListaMedidores({
   filas,
   mostrarPorcentaje = false,
+  conEstadoVacio = false,
 }: {
-  filas: { nombre: string; valor: number }[];
+  filas: { nombre: string; valor: number; ar?: boolean }[];
   mostrarPorcentaje?: boolean;
+  conEstadoVacio?: boolean;
 }) {
   const total = filas.reduce((suma, f) => suma + f.valor, 0);
   const maximo = Math.max(1, ...filas.map((f) => f.valor));
-  if (total === 0) return <p className="suave">Todavía no hay datos.</p>;
+  if (total === 0) {
+    return conEstadoVacio ? (
+      <EstadoVacio
+        titulo="Todavía no hay datos"
+        texto="Cuando los visitantes abran lugares en la app, aparecerán aquí."
+      />
+    ) : (
+      <p className="suave">Todavía no hay datos.</p>
+    );
+  }
 
   return (
     <ul className="estad-medidores">
@@ -217,9 +225,9 @@ function ListaMedidores({
         return (
           <li key={f.nombre}>
             <span className="estad-medidor-nombre">{f.nombre}</span>
-            <span className="estad-medidor-pista" aria-hidden="true">
+            <span className={`estad-medidor-pista${f.ar ? ' estad-medidor-pista-ar' : ''}`} aria-hidden="true">
               <span
-                className="estad-medidor-barra"
+                className={`estad-medidor-barra${f.ar ? ' estad-medidor-barra-ar' : ''}`}
                 style={{ width: `${(f.valor / maximo) * 100}%` }}
               />
             </span>
@@ -332,18 +340,27 @@ function VisitasPorDia({ dias }: { dias: EstadisticaDia[] }) {
               </g>
             ))}
 
+            {/* La clave por número de días hace que las columnas entren animadas solo al cambiar de periodo, no en cada refresco. */}
+            <g key={dias.length} className="estad-columnas">
+              {dias.map((d, i) => {
+                if (d.total_visitas <= 0) return null;
+                const centro = MARGEN.izquierda + banda * i + banda / 2;
+                const alto = y(0) - y(d.total_visitas);
+                return (
+                  <path
+                    key={d.dia}
+                    className={`estad-columna${i === indiceMaximo ? ' maxima' : ''}${activo === i ? ' activa' : ''}`}
+                    d={rutaColumna(centro - grosor / 2, y(d.total_visitas), grosor, alto)}
+                  />
+                );
+              })}
+            </g>
+
             {dias.map((d, i) => {
               const centro = MARGEN.izquierda + banda * i + banda / 2;
-              const alto = y(0) - y(d.total_visitas);
               const etiquetaX = (dias.length - 1 - i) % salto === 0;
               return (
                 <g key={d.dia}>
-                  {d.total_visitas > 0 && (
-                    <path
-                      className={`estad-columna${activo === i ? ' activa' : ''}`}
-                      d={rutaColumna(centro - grosor / 2, y(d.total_visitas), grosor, alto)}
-                    />
-                  )}
                   {i === indiceMaximo && (
                     <text className="estad-valor" x={centro} y={y(d.total_visitas) - 6} textAnchor="middle">
                       {numero.format(d.total_visitas)}
@@ -379,6 +396,15 @@ function VisitasPorDia({ dias }: { dias: EstadisticaDia[] }) {
               y2={y(0)}
             />
           </svg>
+        )}
+
+        {total === 0 && (
+          <div className="estad-grafica-vacia">
+            <EstadoVacio
+              titulo="Todavía no hay visitas en este periodo"
+              texto="Cuando los visitantes abran lugares en la app, aparecerán aquí."
+            />
+          </div>
         )}
 
         {diaActivo && activo !== null && (
@@ -487,7 +513,7 @@ function LugaresMasVisitados({ lugares, periodo }: { lugares: EstadisticaLugar[]
       </div>
 
       {lugares.length === 0 ? (
-        <p className="suave">Todavía no hay lugares.</p>
+        <EstadoVacio titulo="Todavía no hay lugares" />
       ) : (
         <div className="lugares-tabla-contenedor">
           <table className="lugares-tabla estad-tabla">
@@ -533,5 +559,22 @@ function LugaresMasVisitados({ lugares, periodo }: { lugares: EstadisticaLugar[]
         </div>
       )}
     </section>
+  );
+}
+
+// ---------------------------------------------------------------------
+// Carga inicial: esqueleto con la forma de la página (KPIs, tarjetas y gráfica)
+// ---------------------------------------------------------------------
+function EsqueletoEstadisticas() {
+  return (
+    <div className="estad-contenido" role="status" aria-busy="true">
+      <span className="solo-lector">Cargando estadísticas…</span>
+      <Esqueleto className="estad-esqueleto-kpis" />
+      <div className="estad-dos">
+        <Esqueleto className="estad-esqueleto-tarjeta" />
+        <Esqueleto className="estad-esqueleto-tarjeta" />
+      </div>
+      <Esqueleto className="estad-esqueleto-grafica" />
+    </div>
   );
 }

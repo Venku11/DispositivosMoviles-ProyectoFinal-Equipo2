@@ -1,0 +1,147 @@
+/* Lugares: lista, formulario, fotos y modelo, vista previa. Solo lee tokens.
+   Las clases compartidas con Estadísticas y Códigos QR (.lugares-tabla, .lugares-filtros, .lugares-campo,
+   .qr-ficha, el diálogo .vista-previa-lugar) viven en componentes.css; aquí solo se ajustan bajo clases de esta zona. */
+
+/* ===== Lista ===== */
+.lg-filtros { gap: var(--e-m); }
+.lg-filtros input[type='search'] { width: 100%; }
+.lg-tabla-contenedor {
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-l);
+  padding: var(--e-s);
+}
+.lugar-celda { display: flex; align-items: center; gap: var(--e-sm); }
+.lugar-miniatura {
+  display: inline-block;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-s);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: var(--superficie-suave);
+}
+.lg-nombre { color: var(--tinta); font-weight: 700; text-decoration: none; }
+.lg-nombre:hover { color: var(--indigo); text-decoration: underline; }
+.lg-categoria { display: inline-flex; align-items: center; gap: var(--e-s); }
+.lg-estado { display: inline-block; }
+
+/* Acciones de fila: Editar (tonal), vista previa, Publicar/Ocultar y, al final y atenuado, Borrar */
+.lg-acciones { display: flex; align-items: center; gap: var(--e-s); flex-wrap: wrap; }
+.lg-vista-previa { display: inline-flex; align-items: center; gap: var(--e-xs); }
+.boton-texto.lg-ar-texto { color: var(--ar-sobre-claro); }
+.boton-texto.lg-ar-texto:hover:not(:disabled) { background-color: color-mix(in srgb, var(--ar) 14%, transparent); }
+.boton-texto.lg-borrar { color: var(--tinta-suave); margin-inline-start: var(--e-s); }
+.boton-texto.lg-borrar:hover:not(:disabled),
+.boton-texto.lg-borrar:focus-visible { color: var(--error); background-color: var(--error-suave); }
+
+/* Pop de la insignia al publicar: 220 ms, solo transform */
+.lg-pop { animation: lg-pop var(--d-normal) var(--curva-entrada); }
+@keyframes lg-pop { 0% { transform: scale(1); } 50% { transform: scale(1.06); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .lg-pop { animation: none; } }
+
+/* Imagen con respaldo (ImagenConRespaldo): ocupa el mismo espacio que la imagen */
+.imagen-respaldo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--superficie-suave);
+  color: var(--tinta-suave);
+  border-radius: var(--r-s);
+}
+
+/* ===== Formulario ===== */
+.lugar-carga { display: flex; flex-direction: column; gap: var(--e-m); max-width: 720px; }
+.formulario.lugar-formulario { max-width: none; gap: var(--e-l); container: lugar / inline-size; }
+.lugar-columnas { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--e-xl); }
+@container lugar (min-width: 720px) {
+  .lugar-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+.lugar-grupo { display: flex; flex-direction: column; gap: var(--e-m); min-width: 0; }
+.lugar-grupo h2 { margin: 0; }
+.lugar-fila-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--e-m); }
+.lugar-campo { display: flex; flex-direction: column; gap: var(--e-xs); }
+.lugar-avanzado { border-top: 1px solid var(--linea); padding-top: var(--e-sm); }
+.lugar-avanzado summary { font: var(--t-etiqueta); letter-spacing: 0.1px; }
+.lugar-avanzado-campos { display: flex; flex-direction: column; gap: var(--e-m); margin-top: var(--e-sm); }
+/* El error va junto a los botones de guardar */
+.lugar-formulario .barra-acciones-fija { flex-direction: column; align-items: stretch; }
+.lugar-qr { border-top: 1px solid var(--linea); padding-top: var(--e-l); }
+
+/* ===== Fotos y modelo de lugar ===== */
+.medios {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-m);
+  max-width: 720px;
+  border-top: 1px solid var(--linea);
+  padding-top: var(--e-l);
+}
+.medios h2, .medios h3, .medios p { margin: 0; }
+.medios-intro { display: flex; flex-direction: column; gap: var(--e-xs); }
+.medios-bloque { display: flex; flex-direction: column; gap: var(--e-sm); padding-top: var(--e-m); border-top: 1px solid var(--linea); }
+.medios-bloque h3 { font: var(--t-subtitulo); }
+.medios-campo { display: flex; flex-direction: column; gap: var(--e-xs); font: var(--t-etiqueta); letter-spacing: 0.1px; }
+.medios-campo input[type='file'] { max-width: 100%; }
+.medios-portada { display: block; width: min(100%, 360px); max-height: 240px; object-fit: cover; border-radius: var(--r-m); }
+.medios-portada.imagen-respaldo { height: 160px; }
+.medios-galeria { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--e-sm); }
+.medios-galeria li { border: 1px solid var(--linea); border-radius: var(--r-m); overflow: hidden; background: var(--superficie); }
+.medios-galeria img, .medios-galeria .imagen-respaldo { display: flex; width: 100%; height: 110px; object-fit: cover; border-radius: 0; }
+.medios-foto-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--e-xs); padding: var(--e-s); }
+
+/* ===== Vista previa 3D / AR (el diálogo base está en componentes.css) ===== */
+.vista-previa-encabezado { display: flex; justify-content: space-between; align-items: start; gap: var(--e-m); }
+.vista-previa-encabezado h2 { margin: 0; }
+.vista-previa-lugar .aviso { margin-top: var(--e-sm); }
+.vista-previa-visor {
+  display: block;
+  position: relative;
+  width: 100%;
+  height: clamp(15rem, 53vh, 30rem);
+  margin-top: var(--e-m);
+  border: 0;
+  border-radius: var(--r-m);
+  overflow: hidden;
+  background: var(--fondo);
+}
+.vista-previa-esqueleto { height: clamp(15rem, 53vh, 30rem); margin-top: var(--e-m); border-radius: var(--r-m); }
+/* "Ver en mi espacio": botón de AR (turquesa, texto oscuro) flotando sobre el visor */
+.vista-previa-activar-ar { position: absolute; top: var(--e-sm); right: var(--e-sm); }
+.vista-previa-ficha { display: flex; align-items: start; gap: var(--e-m); margin-top: var(--e-sm); }
+.vista-previa-ficha img, .vista-previa-ficha .imagen-respaldo { width: 6rem; height: 4.5rem; object-fit: cover; border-radius: var(--r-m); flex-shrink: 0; }
+.vista-previa-ficha p { margin: 0 0 var(--e-xs); overflow-wrap: anywhere; }
+
+/* Entrada del diálogo: opacidad y transform en 220 ms (sin animación de salida: el componente se desmonta al cerrar).
+   Donde no hay @starting-style el diálogo aparece sin animar. */
+.vista-previa-lugar {
+  opacity: 0;
+  transform: translateY(8px) scale(0.98);
+}
+.vista-previa-lugar[open] {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity var(--d-normal) var(--curva-entrada),
+    transform var(--d-normal) var(--curva-entrada),
+    overlay var(--d-normal) allow-discrete,
+    display var(--d-normal) allow-discrete;
+}
+.vista-previa-lugar::backdrop { opacity: 0; }
+.vista-previa-lugar[open]::backdrop {
+  opacity: 1;
+  transition:
+    opacity var(--d-normal) var(--curva-entrada),
+    overlay var(--d-normal) allow-discrete,
+    display var(--d-normal) allow-discrete;
+}
+@starting-style {
+  .vista-previa-lugar[open] { opacity: 0; transform: translateY(8px) scale(0.98); }
+  .vista-previa-lugar[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vista-previa-lugar { transform: none; }
+  @starting-style {
+    .vista-previa-lugar[open] { transform: none; }
+  }
+}

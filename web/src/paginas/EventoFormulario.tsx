@@ -1,6 +1,7 @@
 import { puede, type EventoConLugar, type Lugar } from '@guia/compartido';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Aviso, EncabezadoPagina, EsqueletoFilas, Icono } from '../componentes/ui';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
 
@@ -28,6 +29,7 @@ export function EventoFormulario() {
   const [cargando, setCargando] = useState(editando);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [vistaPrevia, setVistaPrevia] = useState<string | null>(null);
   const esAdmin = puede.publicar(perfil);
 
   useEffect(() => {
@@ -53,6 +55,14 @@ export function EventoFormulario() {
     void cargar();
     return () => { activo = false; };
   }, [id]);
+
+  // Solo presentación: vista previa local del archivo ya elegido; se libera al cambiar o desmontar.
+  useEffect(() => {
+    if (!archivo) { setVistaPrevia(null); return; }
+    const url = URL.createObjectURL(archivo);
+    setVistaPrevia(url);
+    return () => URL.revokeObjectURL(url);
+  }, [archivo]);
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -87,20 +97,37 @@ export function EventoFormulario() {
     finally { setGuardando(false); }
   }
 
-  if (cargando) return <p className="suave">Cargando evento…</p>;
+  if (cargando) return <EsqueletoFilas filas={4} />;
   return <>
-    <header><h1>{editando ? 'Editar evento' : 'Crear evento'}</h1><p className="suave">{!esAdmin && 'Los eventos que crees o edites quedarán como borrador para revisión de un administrador.'}</p></header>
-    {error && <p className="error" role="alert">{error}</p>}
+    <EncabezadoPagina
+      titulo={editando ? 'Editar evento' : 'Nuevo evento'}
+      subtitulo={esAdmin ? 'Completa los datos del evento.' : 'Los eventos que crees o edites quedarán como borrador para revisión de un administrador.'}
+    />
     <form className="formulario formulario-evento" onSubmit={(e) => void guardar(e)}>
-      <label>Título (2 a 120 caracteres)<input required minLength={2} maxLength={120} value={titulo} onChange={(e) => setTitulo(e.target.value)} /></label>
-      <label>Descripción<textarea rows={5} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} /></label>
-      <label>Lugar (opcional)<select value={lugarId} onChange={(e) => setLugarId(e.target.value)}><option value="">Sin lugar asociado</option>{lugares.map((lugar) => <option key={lugar.id} value={lugar.id}>{lugar.nombre}</option>)}</select></label>
-      <label>Inicio<input required type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
-      <label>Fin (opcional)<input type="datetime-local" min={inicio || undefined} value={fin} onChange={(e) => setFin(e.target.value)} /></label>
-      {imagenActual && !quitarImagen && <div><img className="evento-imagen-preview" src={imagenActual} alt="Imagen actual del evento" /><label className="check-imagen"><input type="checkbox" checked={quitarImagen} onChange={(e) => setQuitarImagen(e.target.checked)} /> Quitar imagen actual</label></div>}
-      <label>Imagen del evento<input type="file" accept="image/*" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} /></label>
-      {!esAdmin && <p className="suave">Como guía, no puedes publicar eventos. Un administrador podrá revisar y publicar este borrador.</p>}
-      <div className="acciones-evento"><button className="boton" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : 'Guardar evento'}</button><Link className="boton-secundario" to="/eventos">Cancelar</Link></div>
+      <section className="grupo-formulario">
+        <h2>Datos</h2>
+        <label>Título (2 a 120 caracteres)<input required minLength={2} maxLength={120} value={titulo} onChange={(e) => setTitulo(e.target.value)} /></label>
+        <label>Descripción<textarea rows={5} value={descripcion} onChange={(e) => setDescripcion(e.target.value)} /></label>
+      </section>
+      <section className="grupo-formulario">
+        <h2>Cuándo y dónde</h2>
+        <div className="grupo-fechas">
+          <label>Inicio<input required type="datetime-local" value={inicio} onChange={(e) => setInicio(e.target.value)} /></label>
+          <label>Fin (opcional)<input type="datetime-local" min={inicio || undefined} value={fin} onChange={(e) => setFin(e.target.value)} /></label>
+        </div>
+        <label>Lugar (opcional)<select value={lugarId} onChange={(e) => setLugarId(e.target.value)}><option value="">Sin lugar asociado</option>{lugares.map((lugar) => <option key={lugar.id} value={lugar.id}>{lugar.nombre}</option>)}</select></label>
+      </section>
+      <section className="grupo-formulario">
+        <h2>Imagen</h2>
+        {imagenActual && !quitarImagen && <div><img className="evento-imagen-preview" src={imagenActual} alt="Imagen actual del evento" /><label className="check-imagen"><input type="checkbox" checked={quitarImagen} onChange={(e) => setQuitarImagen(e.target.checked)} /> Quitar imagen actual</label></div>}
+        <label>Imagen del evento<input type="file" accept="image/*" onChange={(e) => setArchivo(e.target.files?.[0] ?? null)} /></label>
+        {vistaPrevia && <figure className="evento-vista-previa"><img className="evento-imagen-preview" src={vistaPrevia} alt="Vista previa de la imagen nueva" /><figcaption className="suave">Así se verá la imagen nueva al guardar.</figcaption></figure>}
+      </section>
+      {!esAdmin && <Aviso tipo="info">Como guía, no puedes publicar eventos. Un administrador podrá revisar y publicar este borrador.</Aviso>}
+      <div className="barra-acciones-fija">
+        {error && <Aviso tipo="error">{error}</Aviso>}
+        <div className="acciones-evento acciones-barra"><button className="boton" type="submit" disabled={guardando}>{guardando ? 'Guardando…' : <><Icono nombre="check" tam={18} />Guardar evento</>}</button><Link className="boton-secundario" to="/eventos">Cancelar</Link></div>
+      </div>
     </form>
   </>;
 }

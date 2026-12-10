@@ -1,0 +1,19 @@
+/* Impresión: solo las tarjetas QR seleccionadas. Los valores (tinta negra, líneas grises) vienen de los tokens de @media print. */
+@media print {
+  @page { size: letter; margin: 12mm; }
+  body { background: var(--fondo); }
+  .lateral, .no-imprimir { display: none !important; }
+  .solo-imprimir { display: block; }
+  .plantilla { display: block; min-height: 0; }
+  .contenido { padding: 0; max-width: none; }
+  .qr-rejilla { grid-template-columns: repeat(auto-fill, minmax(calc(var(--qr-lado) + 1.5cm), 1fr)); gap: 6mm; }
+  .qr-tarjeta { break-inside: avoid; box-shadow: none; border: 1px dashed var(--linea); opacity: 1; padding: 5mm; }
+  .qr-tarjeta .qr-imagen, .qr-tarjeta:not(.qr-seleccionada) .qr-imagen { opacity: 1; width: var(--qr-lado); height: var(--qr-lado); }
+  .qr-tarjeta:not(.qr-seleccionada) { display: none; }
+  /* tarjeta-toque: sin degradado ni arcilla al imprimir */
+  .qr-tarjeta { background: var(--superficie); }
+  .qr-marca { font-size: 9pt; color: var(--guinda); font-weight: 700; letter-spacing: 0.03em; }
+  .qr-nombre { font-size: 13pt; }
+  .qr-instruccion { font-size: 9pt; }
+  .qr-codigo { font-size: 8pt; color: var(--tinta-suave); }
+}

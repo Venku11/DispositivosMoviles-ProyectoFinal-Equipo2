@@ -1,0 +1,128 @@
+/* Gestión: Eventos, formulario de evento, Usuarios y Códigos QR. Solo lee tokens (cero valores sueltos). */
+
+/* ===== Eventos: lista de filas planas ===== */
+.lista-eventos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--e-sm); }
+.evento {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--e-m);
+  padding: var(--e-m);
+  background: var(--superficie);
+  border: 1px solid var(--linea);
+  border-radius: var(--r-l);
+  transition: border-color var(--d-rapida) var(--curva-entrada);
+}
+.evento:hover { border-color: var(--linea-campo); }
+
+/* Bloque de fecha: guinda suave con texto guinda (identidad de eventos) */
+.evento-fecha {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 64px;
+  height: 96px;
+  border-radius: var(--r-m);
+  background: var(--guinda-suave);
+  color: var(--guinda);
+  font-variant-numeric: tabular-nums;
+}
+.evento-mes { font: var(--t-etiqueta); }
+.evento-dia { font: var(--t-titulo); letter-spacing: 0; }
+
+.evento-imagen, .evento .imagen-respaldo { flex-shrink: 0; width: 144px; height: 96px; object-fit: cover; border-radius: var(--r-m); background: var(--superficie-suave); }
+.evento-contenido { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: var(--e-s); }
+.evento-contenido p { margin: 0; }
+.evento-titulo { display: flex; align-items: center; gap: var(--e-s); flex-wrap: wrap; }
+.evento-titulo h2 { margin: 0; }
+.evento-meta { font: var(--t-cuerpo-chico); color: var(--tinta-suave); }
+.evento-notificado { font: var(--t-etiqueta-chica); letter-spacing: 0.3px; }
+.evento-descripcion {
+  font: var(--t-cuerpo-chico);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.evento .aviso { align-self: stretch; }
+.evento .acciones-evento { gap: var(--e-xs); margin-top: var(--e-xs); }
+.evento .acciones-evento .boton-texto { padding: 0 var(--e-sm); }
+.evento .boton-compacto { margin-right: var(--e-xs); }
+/* Borrar: atenuado en reposo, peligro al apuntarlo o enfocarlo. Siempre lleva texto e ícono */
+.evento-borrar { color: var(--tinta-suave); margin-left: auto; }
+.evento-borrar:hover:not(:disabled), .evento-borrar:focus-visible { color: var(--error); background-color: var(--error-suave); }
+.eventos-vacio .estado-vacio .tesela { --tesela-color: var(--guinda); }
+
+/* ===== Formulario de evento ===== */
+.formulario-evento { max-width: 720px; gap: var(--e-l); }
+.formulario-evento .grupo-formulario {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e-m);
+  padding-bottom: var(--e-l);
+  border-bottom: 1px solid var(--linea);
+}
+.formulario-evento .grupo-formulario h2 { margin: 0; }
+.formulario-evento .grupo-fechas { display: grid; grid-template-columns: 1fr 1fr; gap: var(--e-m); }
+.formulario-evento .grupo-fechas label { min-width: 0; }
+.evento-imagen-preview { display: block; width: min(100%, 360px); max-height: 240px; object-fit: cover; border-radius: var(--r-m); margin-bottom: var(--e-s); background: var(--superficie-suave); }
+.evento-vista-previa { margin: 0; display: flex; flex-direction: column; gap: var(--e-xs); }
+.evento-vista-previa .evento-imagen-preview { margin-bottom: 0; }
+.formulario-evento .barra-acciones-fija { justify-content: space-between; }
+.formulario-evento .barra-acciones-fija .aviso { flex: 1 1 18rem; }
+.formulario-evento .acciones-barra { margin-left: auto; }
+
+/* ===== Usuarios ===== */
+.tabla-usuarios td { min-width: 0; }
+.usuario-rol { display: flex; align-items: center; flex-wrap: wrap; gap: var(--e-s); }
+.usuario-rol .insignia { min-width: 6.5rem; justify-content: center; }
+.select-compacto { min-height: var(--alto-boton-compacto); padding: 0 var(--e-s); font: var(--t-cuerpo-chico); border-radius: var(--r-m); }
+
+/* ===== Códigos QR ===== */
+.qr-barra { display: flex; flex-direction: column; gap: var(--e-sm); }
+.qr-acciones { display: flex; flex-wrap: wrap; gap: var(--e-s); align-items: center; }
+.qr-nota { display: flex; align-items: flex-start; gap: var(--e-s); font: var(--t-cuerpo-chico); }
+.qr-nota svg { flex-shrink: 0; margin-top: 2px; }
+.qr-rejilla {
+  --qr-lado: 6cm;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--e-m);
+}
+.qr-esqueleto { height: 20rem; border-radius: var(--r-l); }
+.qr-tarjeta { display: flex; flex-direction: column; align-items: center; gap: var(--e-s); text-align: center; }
+/* Seleccionada: borde índigo de 2 px (el relleno compensa el grosor para no mover el contenido) */
+.qr-seleccionada { border: 2px solid var(--indigo); padding: calc(var(--e-ml) - 1px); }
+/* No seleccionada: se atenúa solo la imagen; el texto conserva su contraste */
+.qr-tarjeta:not(.qr-seleccionada) .qr-imagen { opacity: 0.45; }
+.qr-tarjeta .qr-imagen { width: 160px; height: 160px; border-radius: var(--r-s); transition: opacity var(--d-rapida) var(--curva-entrada); }
+.qr-marcar { align-self: stretch; display: flex; align-items: center; gap: var(--e-s); font: var(--t-etiqueta); cursor: pointer; }
+.qr-marcar .insignia { margin-left: auto; }
+.qr-nombre { font: var(--t-subtitulo); overflow-wrap: anywhere; }
+.qr-ubicacion { font: var(--t-cuerpo-chico); }
+.qr-codigo { font: var(--t-cuerpo-chico); color: var(--tinta-suave); background: none; padding: 0; }
+
+/* ===== Responsivo ===== */
+@media (max-width: 840px) {
+  .evento { flex-wrap: wrap; }
+  .evento-fecha { height: 72px; }
+  .evento-imagen { width: 120px; height: 72px; }
+  .evento-contenido { flex-basis: 100%; }
+  .formulario-evento .grupo-fechas { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 600px) {
+  .evento-borrar { margin-left: 0; }
+  .tabla-usuarios thead { display: none; }
+  .tabla-usuarios tr { display: block; border-bottom: 1px solid var(--linea); padding: var(--e-s) 0; }
+  .tabla-usuarios td { display: grid; grid-template-columns: 8rem minmax(0, 1fr); gap: var(--e-s); border: 0; height: auto; padding: var(--e-xs) var(--e-sm); overflow-wrap: anywhere; }
+  .tabla-usuarios td::before { content: attr(data-label); color: var(--tinta-suave); font-weight: 700; }
+  .tabla-usuarios td[colspan] { display: block; }
+  .tabla-usuarios td[colspan]::before { content: none; }
+}
