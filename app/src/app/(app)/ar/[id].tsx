@@ -6,11 +6,12 @@
 // - Registra siempre la visita con api.visitas.registrar(id, 'ar').
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { LugarDetalle } from '@guia/compartido';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   Linking,
   Platform,
   Pressable,
@@ -26,8 +27,14 @@ import { generarHtmlVisorAR3D } from '@/lib/escena3dHtml';
 import { api } from '@/lib/supabase';
 
 export default function PantallaAR() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, origen, desde, regreso } = useLocalSearchParams<{
+    id: string;
+    origen?: string;
+    desde?: string;
+    regreso?: string;
+  }>();
   const router = useRouter();
+  const enFoco = useIsFocused();
   const insets = useSafeAreaInsets();
 
   const [lugar, setLugar] = useState<LugarDetalle | null | undefined>(undefined);
@@ -54,6 +61,44 @@ export default function PantallaAR() {
   useEffect(() => {
     void cargar();
   }, [cargar]);
+
+  // Si se abrió sin historial previo desde recorrido-3d, el botón Atrás vuelve al recorrido.
+  useEffect(() => {
+    if (!enFoco || desde !== 'recorrido-3d') return;
+    const suscripcion = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      router.replace('/(app)/recorrido-3d');
+      return true;
+    });
+    return () => suscripcion.remove();
+  }, [enFoco, desde, router]);
+
+  function irACampus3D() {
+    if (desde === 'recorrido-3d') {
+      if (regreso !== 'lugar' && router.canGoBack()) {
+        router.back();
+        return;
+      }
+      router.dismissTo('/(app)/recorrido-3d');
+      return;
+    }
+    router.push('/(app)/recorrido-3d');
+  }
+
+  function volverAlLugar() {
+    if (regreso === 'lugar' && router.canGoBack()) {
+      router.back();
+      return;
+    }
+    router.push({
+      pathname: '/lugar/[id]',
+      params: {
+        id,
+        origen: origen ?? 'ar',
+        ...(desde ? { desde } : {}),
+      },
+    });
+  }
 
   const ubicacion = lugar
     ? [lugar.edificio, lugar.piso].filter(Boolean).join(' · ')
@@ -214,7 +259,7 @@ export default function PantallaAR() {
               <View style={s.acciones}>
                 <Pressable
                   style={s.botonSecundario}
-                  onPress={() => router.push('/recorrido-3d')}
+                  onPress={irACampus3D}
                   accessibilityRole="button"
                 >
                   <MaterialCommunityIcons name="cube-scan" size={17} color={colores.primario} />
@@ -223,7 +268,7 @@ export default function PantallaAR() {
 
                 <Pressable
                   style={s.botonPrimario}
-                  onPress={() => router.back()}
+                  onPress={volverAlLugar}
                   accessibilityRole="button"
                 >
                   <Text style={s.botonPrimarioTexto}>Volver al lugar</Text>

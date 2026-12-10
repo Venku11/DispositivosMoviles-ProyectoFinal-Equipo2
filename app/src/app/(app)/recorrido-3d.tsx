@@ -1,9 +1,9 @@
 // Recorrido 3D interactivo del campus UPIIT (Sprint 4):
 // maqueta arquitectónica en Three.js dentro de react-native-webview con selector de nivel,
-// vista aérea con etiquetas, entrada al interior, recorrido guiado y tarjeta vinculada a Supabase.
+// vista aérea con etiquetas, entrada al interior, recorrido guiado y tarjeta con foto vinculada a Supabase.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { Lugar } from '@guia/compartido';
-import { Stack, useRouter } from 'expo-router';
+import type { Lugar, LugarDetalle } from '@guia/compartido';
+import { Stack, useIsFocused, useRouter } from 'expo-router';
 import {
   useCallback,
   useEffect,
@@ -16,6 +16,7 @@ import {
 } from 'react';
 import {
   ActivityIndicator,
+  BackHandler,
   Image,
   Platform,
   Pressable,
@@ -29,10 +30,10 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { colores, espacio, radio } from '@/componentes/tema';
 import { generarHtmlRecorrido3D, type ZonaParaEscena } from '@/lib/escena3dHtml';
 import {
-  COLOR_CATEGORIA_ZONA,
   ETIQUETA_NIVEL,
   PARADAS_RECORRIDO_GUIADO,
   ZONAS_MAQUETA,
+  resolverDatosTarjetaZona,
   vincularZonaConLugar,
   type VistaNivel,
   type ZonaMaqueta,
@@ -40,6 +41,8 @@ import {
 import { api } from '@/lib/supabase';
 
 const NIVELES: VistaNivel[] = ['completo', 'pb', 'p1', 'p2'];
+
+type NombreIcono = ComponentProps<typeof MaterialCommunityIcons>['name'];
 
 // react-native-webview v14 implementa forwardRef con injectJavaScript en Android/iOS,
 // aunque su índice de tipos base omite RefAttributes.
@@ -57,16 +60,19 @@ type ComandoMaqueta =
 
 export default function Recorrido3D() {
   const router = useRouter();
+  const enFoco = useIsFocused();
   const insets = useSafeAreaInsets();
   const webViewRef = useRef<WebViewHandle>(null);
 
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
+  const [detallesPorId, setDetallesPorId] = useState<Record<string, LugarDetalle>>({});
   const [error, setError] = useState<string | null>(null);
   const [nivelActivo, setNivelActivo] = useState<VistaNivel>('completo');
   const [zonaSeleccionadaId, setZonaSeleccionadaId] = useState<string | null>(null);
   const [modoInterior, setModoInterior] = useState(false);
   const [mostrarEtiquetas, setMostrarEtiquetas] = useState(true);
   const [escenaLista, setEscenaLista] = useState(false);
+  const [fotoFallidaUrl, setFotoFallidaUrl] = useState<string | null>(null);
 
   // Recorrido guiado
   const [recorridoActivo, setRecorridoActivo] = useState(false);
@@ -129,6 +135,59 @@ export default function Recorrido3D() {
   const lugarVinculado: Lugar | null = zonaSeleccionada
     ? (lugaresPorZona.get(zonaSeleccionada.id) ?? null)
     : null;
+
+  // Enriquecemos la tarjeta con el detalle completo de Supabase (categoría y galería) sin registrar visita.
+  useEffect(() => {
+    if (!lugarVinculado) return;
+    if (detallesPorId[lugarVinculado.id]) return;
+
+    let activo = true;
+    api.lugares
+      .obtener(lugarVinculado.id)
+      .then((detalle) => {
+        if (!activo || !detalle) return;
+        setDetallesPorId((prev) => ({ ...prev, [detalle.id]: detalle }));
+      })
+      .catch(() => {});
+
+    return () => {
+      activo = false;
+    };
+  }, [lugarVinculado, detallesPorId]);
+
+  const datosTarjeta = useMemo(() => {
+    if (!zonaSeleccionada) return null;
+    const detalle = lugarVinculado ? detallesPorId[lugarVinculado.id] : null;
+    return resolverDatosTarjetaZona(zonaSeleccionada, lugares ?? [], detalle);
+  }, [zonaSeleccionada, lugarVinculado, detallesPorId, lugares]);
+
+  // Reinicia el control de error de imagen al cambiar de espacio o URL.
+  useEffect(() => {
+    setFotoFallidaUrl(null);
+  }, [zonaSeleccionadaId, datosTarjeta?.fotoPortadaUrl]);
+
+  // Intercepta el botón/gesto físico Atrás en Android para cerrar primero estados internos
+  // (recorrido guiado, tarjeta seleccionada o modo interior) antes de salir de la pantalla.
+  useEffect(() => {
+    if (!enFoco) return;
+    const suscripcion = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (recorridoActivo) {
+        setRecorridoActivo(false);
+        return true;
+      }
+      if (zonaSeleccionadaId !== null) {
+        setZonaSeleccionadaId(null);
+        return true;
+      }
+      if (modoInterior) {
+        setModoInterior(false);
+        enviarComando({ tipo: 'aerea', nivel: nivelActivo });
+        return true;
+      }
+      return false;
+    });
+    return () => suscripcion.remove();
+  }, [enFoco, recorridoActivo, zonaSeleccionadaId, modoInterior, nivelActivo, enviarComando]);
 
   function cambiarNivel(nivel: VistaNivel) {
     setRecorridoActivo(false);
@@ -232,6 +291,8 @@ export default function Recorrido3D() {
   }
 
   const paradaActual = PARADAS_RECORRIDO_GUIADO[indiceParada];
+  const mostrarFotoReal =
+    !!datosTarjeta?.fotoPortadaUrl && datosTarjeta.fotoPortadaUrl !== fotoFallidaUrl;
 
   return (
     <View style={s.pantalla}>
@@ -352,7 +413,7 @@ export default function Recorrido3D() {
 
       {/* Banner de progreso del recorrido guiado */}
       {recorridoActivo && (
-        <View style={[s.bannerGuia, { bottom: (zonaSeleccionada ? 206 : 24) + insets.bottom }]}>
+        <View style={[s.bannerGuia, { bottom: (datosTarjeta ? 228 : 24) + insets.bottom }]}>
           <Pressable onPress={() => irAParada(indiceParada - 1)} hitSlop={8} accessibilityRole="button">
             <MaterialCommunityIcons name="chevron-left" size={24} color={colores.primarioTexto} />
           </Pressable>
@@ -370,49 +431,75 @@ export default function Recorrido3D() {
         </View>
       )}
 
-      {/* Tarjeta inferior del espacio seleccionado */}
-      {zonaSeleccionada ? (
+      {/* Tarjeta inferior del espacio seleccionado con vista previa fotográfica o respaldo */}
+      {datosTarjeta ? (
         <View style={[s.tarjeta, { bottom: Math.max(insets.bottom, espacio.m) }]}>
           <View style={s.tarjetaEncabezado}>
-            {lugarVinculado?.foto_portada_url ? (
-              <Image
-                source={{ uri: lugarVinculado.foto_portada_url }}
-                style={s.foto}
-                resizeMode="cover"
-              />
+            {mostrarFotoReal && datosTarjeta.fotoPortadaUrl ? (
+              <View style={s.marcoFoto}>
+                <Image
+                  source={{ uri: datosTarjeta.fotoPortadaUrl }}
+                  style={s.foto}
+                  resizeMode="cover"
+                  onError={() => setFotoFallidaUrl(datosTarjeta.fotoPortadaUrl)}
+                />
+                <View style={s.badgeFoto}>
+                  <MaterialCommunityIcons name="camera-outline" size={11} color="#FFFFFF" />
+                </View>
+              </View>
             ) : (
               <View
                 style={[
-                  s.foto,
-                  s.iconoZona,
-                  { backgroundColor: COLOR_CATEGORIA_ZONA[zonaSeleccionada.categoria] },
+                  s.marcoFoto,
+                  s.respaldoVisual,
+                  {
+                    backgroundColor: `${datosTarjeta.colorCategoria}18`,
+                    borderColor: `${datosTarjeta.colorCategoria}45`,
+                  },
                 ]}
               >
-                <MaterialCommunityIcons name="office-building-marker" size={26} color="#FFFFFF" />
+                <View
+                  style={[
+                    s.respaldoIconoCirculo,
+                    { backgroundColor: datosTarjeta.colorCategoria },
+                  ]}
+                >
+                  <MaterialCommunityIcons
+                    name={datosTarjeta.iconoRespaldo as NombreIcono}
+                    size={22}
+                    color="#FFFFFF"
+                  />
+                </View>
+                <Text style={[s.respaldoTexto, { color: datosTarjeta.colorCategoria }]}>
+                  Sin foto
+                </Text>
               </View>
             )}
 
             <View style={s.tarjetaInfo}>
               <Text style={s.nombre} numberOfLines={2}>
-                {lugarVinculado?.nombre ?? zonaSeleccionada.nombre}
+                {datosTarjeta.titulo}
+              </Text>
+              <Text style={s.ubicacionTexto} numberOfLines={1}>
+                {datosTarjeta.ubicacion} · {datosTarjeta.categoriaNombre}
               </Text>
               <View style={s.insignias}>
                 <View style={s.insigniaNivel}>
-                  <Text style={s.insigniaNivelTexto}>{zonaSeleccionada.nivelTexto}</Text>
+                  <Text style={s.insigniaNivelTexto}>{datosTarjeta.zona.nivelTexto}</Text>
                 </View>
                 <View
                   style={[
                     s.insigniaEstado,
-                    lugarVinculado ? s.insigniaBD : s.insigniaReferencia,
+                    datosTarjeta.lugar ? s.insigniaBD : s.insigniaReferencia,
                   ]}
                 >
                   <Text
                     style={[
                       s.insigniaEstadoTexto,
-                      lugarVinculado ? s.insigniaBDTexto : s.insigniaReferenciaTexto,
+                      datosTarjeta.lugar ? s.insigniaBDTexto : s.insigniaReferenciaTexto,
                     ]}
                   >
-                    {lugarVinculado ? 'En Supabase' : 'Referencia'}
+                    {datosTarjeta.lugar ? 'En Supabase' : 'Referencia'}
                   </Text>
                 </View>
               </View>
@@ -429,21 +516,19 @@ export default function Recorrido3D() {
           </View>
 
           <Text style={s.descripcion} numberOfLines={3}>
-            {lugarVinculado?.descripcion?.trim()
-              ? lugarVinculado.descripcion
-              : zonaSeleccionada.descripcionReferencia}
+            {datosTarjeta.descripcion}
           </Text>
 
           <View style={s.tarjetaBotones}>
             <Pressable
               style={s.botonSecundario}
               onPress={() => {
-                setNivelActivo(zonaSeleccionada.nivel);
+                setNivelActivo(datosTarjeta.zona.nivel);
                 setModoInterior(true);
                 enviarComando({
                   tipo: 'enfocar',
-                  zonaId: zonaSeleccionada.id,
-                  nivel: zonaSeleccionada.nivel,
+                  zonaId: datosTarjeta.zona.id,
+                  nivel: datosTarjeta.zona.nivel,
                   interior: true,
                 });
               }}
@@ -453,14 +538,18 @@ export default function Recorrido3D() {
               <Text style={s.botonSecundarioTexto}>Entrar</Text>
             </Pressable>
 
-            {lugarVinculado ? (
+            {datosTarjeta.lugar ? (
               <>
                 <Pressable
                   style={s.botonSecundario}
                   onPress={() =>
                     router.push({
                       pathname: '/lugar/[id]',
-                      params: { id: lugarVinculado.id, origen: 'mapa' },
+                      params: {
+                        id: datosTarjeta.lugar!.id,
+                        origen: 'mapa',
+                        desde: 'recorrido-3d',
+                      },
                     })
                   }
                   accessibilityRole="button"
@@ -472,7 +561,11 @@ export default function Recorrido3D() {
                   onPress={() =>
                     router.push({
                       pathname: '/ar/[id]',
-                      params: { id: lugarVinculado.id },
+                      params: {
+                        id: datosTarjeta.lugar!.id,
+                        origen: 'mapa',
+                        desde: 'recorrido-3d',
+                      },
                     })
                   }
                   accessibilityRole="button"
@@ -610,10 +703,44 @@ const s = StyleSheet.create({
     shadowOffset: { width: 0, height: 3 },
   },
   tarjetaEncabezado: { flexDirection: 'row', gap: espacio.m, alignItems: 'flex-start' },
-  foto: { width: 58, height: 58, borderRadius: radio - 4 },
-  iconoZona: { alignItems: 'center', justifyContent: 'center' },
+  marcoFoto: {
+    width: 78,
+    height: 78,
+    borderRadius: radio - 2,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: colores.borde,
+    position: 'relative',
+  },
+  foto: { width: '100%', height: '100%' },
+  badgeFoto: {
+    position: 'absolute',
+    right: 4,
+    bottom: 4,
+    backgroundColor: 'rgba(29, 27, 28, 0.72)',
+    borderRadius: 999,
+    padding: 3,
+  },
+  respaldoVisual: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    padding: 6,
+  },
+  respaldoIconoCirculo: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  respaldoTexto: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
   tarjetaInfo: { flex: 1, gap: 4 },
   nombre: { fontSize: 16, fontWeight: '700', color: colores.texto },
+  ubicacionTexto: { fontSize: 12, color: colores.textoSuave, fontWeight: '500' },
   insignias: { flexDirection: 'row', gap: 6, flexWrap: 'wrap' },
   insigniaNivel: {
     backgroundColor: '#F3E7EC',

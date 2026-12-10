@@ -1,7 +1,7 @@
 // Definición arquitectónica esquemática de los 3 niveles del campus UPIIT
 // basada en los planos planta_baja.jpeg, piso1.jpeg y piso2.jpeg (Sprint 4).
 // Las proporciones y detalles sin cota exacta son representaciones esquemáticas proporcionales.
-import type { Lugar } from '@guia/compartido';
+import type { Lugar, LugarDetalle } from '@guia/compartido';
 
 export type NivelCampus = 'pb' | 'p1' | 'p2';
 export type VistaNivel = 'completo' | NivelCampus;
@@ -76,6 +76,27 @@ export const COLOR_CATEGORIA_ZONA: Record<CategoriaZona, string> = {
   cultura: '#2D7D5E',
   comun: '#4C8B5C',
   acceso: '#5B4B6B',
+};
+
+export const ICONO_CATEGORIA_ZONA: Record<CategoriaZona, string> = {
+  academico: 'school-outline',
+  laboratorio: 'flask-outline',
+  servicio: 'room-service-outline',
+  cultura: 'theater',
+  comun: 'tree-outline',
+  acceso: 'shield-check-outline',
+};
+
+export type DatosTarjetaZona = {
+  zona: ZonaMaqueta;
+  lugar: Lugar | null;
+  titulo: string;
+  ubicacion: string;
+  categoriaNombre: string;
+  descripcion: string;
+  fotoPortadaUrl: string | null;
+  colorCategoria: string;
+  iconoRespaldo: string;
 };
 
 /**
@@ -626,4 +647,45 @@ export function vincularZonaConLugar(zona: ZonaMaqueta, lugares: Lugar[]): Lugar
   }
 
   return null;
+}
+
+/**
+ * Combina la zona del modelo 3D con los datos reales de Supabase (`api.lugares.listar()`
+ * y opcionalmente `api.lugares.obtener(id)`) para poblar la tarjeta inferior.
+ */
+export function resolverDatosTarjetaZona(
+  zona: ZonaMaqueta,
+  lugares: Lugar[],
+  detalleLugar?: LugarDetalle | null,
+): DatosTarjetaZona {
+  const lugar = vincularZonaConLugar(zona, lugares);
+  const detalleCoincide = detalleLugar && lugar && detalleLugar.id === lugar.id ? detalleLugar : null;
+
+  const titulo = detalleCoincide?.nombre ?? lugar?.nombre ?? zona.nombre;
+  const edificio = detalleCoincide?.edificio ?? lugar?.edificio;
+  const piso = detalleCoincide?.piso ?? lugar?.piso;
+  const ubicacion = [edificio, piso].filter(Boolean).join(' · ') || zona.nivelTexto;
+
+  const descripcion =
+    detalleCoincide?.descripcion?.trim() ||
+    lugar?.descripcion?.trim() ||
+    zona.descripcionReferencia;
+
+  const fotoPortadaUrl =
+    detalleCoincide?.foto_portada_url ??
+    lugar?.foto_portada_url ??
+    detalleCoincide?.fotos[0]?.url ??
+    null;
+
+  return {
+    zona,
+    lugar,
+    titulo,
+    ubicacion,
+    categoriaNombre: detalleCoincide?.categoria?.nombre ?? NOMBRE_CATEGORIA_ZONA[zona.categoria],
+    descripcion,
+    fotoPortadaUrl,
+    colorCategoria: detalleCoincide?.categoria?.color ?? COLOR_CATEGORIA_ZONA[zona.categoria],
+    iconoRespaldo: ICONO_CATEGORIA_ZONA[zona.categoria],
+  };
 }

@@ -3,11 +3,12 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { puede, type LugarDetalle } from '@guia/compartido';
 import * as Location from 'expo-location';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  BackHandler,
   FlatList,
   Image,
   Platform,
@@ -40,9 +41,14 @@ function armarImagenes(lugar: LugarDetalle): string[] {
 }
 
 export default function DetalleLugar() {
-  const { id, origen } = useLocalSearchParams<{ id: string; origen?: string }>();
+  const { id, origen, desde } = useLocalSearchParams<{
+    id: string;
+    origen?: string;
+    desde?: string;
+  }>();
   const { width } = useWindowDimensions();
   const router = useRouter();
+  const enFoco = useIsFocused();
   const { perfil } = useSesion();
   const [fijandoUbicacion, setFijandoUbicacion] = useState(false);
 
@@ -77,6 +83,17 @@ export default function DetalleLugar() {
     void cargar();
   }, [cargar]);
 
+  // Si se abrió sin historial previo desde recorrido-3d, el botón Atrás vuelve al recorrido.
+  useEffect(() => {
+    if (!enFoco || desde !== 'recorrido-3d') return;
+    const suscripcion = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (router.canGoBack()) return false;
+      router.replace('/(app)/recorrido-3d');
+      return true;
+    });
+    return () => suscripcion.remove();
+  }, [enFoco, desde, router]);
+
   async function alternarFavorito() {
     if (guardandoFavorito) return;
     const eraFavorito = esFavorito;
@@ -96,9 +113,18 @@ export default function DetalleLugar() {
     }
   }
 
-  // Abre la experiencia de Realidad Aumentada / Visor 3D del lugar.
+  // Abre la experiencia de Realidad Aumentada / Visor 3D manteniendo el historial
+  // para poder regresar tanto al detalle como al recorrido 3D si se originó allí.
   function abrirAR() {
-    router.push({ pathname: '/ar/[id]', params: { id } });
+    router.push({
+      pathname: '/ar/[id]',
+      params: {
+        id,
+        origen: leerOrigen(origen),
+        desde: desde ?? 'lugar',
+        regreso: 'lugar',
+      },
+    });
   }
 
   // Regresa a las pestañas y abre el mapa con este lugar seleccionado.
