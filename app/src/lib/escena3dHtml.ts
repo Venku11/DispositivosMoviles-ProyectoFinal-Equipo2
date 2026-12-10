@@ -997,10 +997,87 @@ export function generarHtmlRecorrido3D(
           }
         }
 
+        var capaRuta;
+        var formasRuta;
+        var materialesRuta;
+
+        function limpiarRuta() {
+          if (capaRuta) capaRuta.clear();
+        }
+
+        function dibujarRuta(tramos, paso) {
+          var activo = tramos[paso];
+          if (!voxeles || !activo || !activo.puntos.length) return;
+          limpiarRuta();
+          if (!capaRuta) {
+            capaRuta = new THREE.Group();
+            scene.add(capaRuta);
+            formasRuta = {
+              linea: new THREE.CylinderGeometry(1, 1, 1, 8),
+              flecha: new THREE.ConeGeometry(0.22, 0.52, 5),
+              punto: new THREE.SphereGeometry(0.25, 12, 8),
+            };
+            materialesRuta = {
+              activa: new THREE.MeshBasicMaterial({ color: '#14D88E', depthTest: false }),
+              restante: new THREE.MeshBasicMaterial({ color: '#468CCA', transparent: true, opacity: 0.68, depthTest: false }),
+              inicio: new THREE.MeshBasicMaterial({ color: '#F5BC4A', depthTest: false }),
+            };
+          }
+
+          function marca(xyz, forma, material) {
+            var mesh = new THREE.Mesh(formasRuta[forma], material);
+            mesh.position.fromArray(xyz);
+            mesh.position.y += 0.17;
+            mesh.renderOrder = material === materialesRuta.restante ? 3 : 4;
+            capaRuta.add(mesh);
+            return mesh;
+          }
+
+          var eje = new THREE.Vector3(0, 1, 0);
+          var direccion = new THREE.Vector3();
+          tramos.forEach(function (tramo, indice) {
+            if (indice !== paso && (tramo.nivel !== activo.nivel || tramo.nivelLlegada !== activo.nivel)) return;
+            var material = indice === paso ? materialesRuta.activa : materialesRuta.restante;
+            for (var i = 1; i < tramo.puntos.length; i++) {
+              var a = tramo.puntos[i - 1];
+              var b = tramo.puntos[i];
+              direccion.set(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+              var distancia = direccion.length();
+              if (distancia < 0.03) continue;
+              var mitad = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+              var linea = marca(mitad, 'linea', material);
+              var grosor = indice === paso ? 0.105 : 0.065;
+              linea.scale.set(grosor, distancia, grosor);
+              linea.quaternion.setFromUnitVectors(eje, direccion.normalize());
+              if (indice === paso && distancia > 1.05) {
+                marca(mitad, 'flecha', materialesRuta.inicio).quaternion.copy(linea.quaternion);
+              }
+            }
+          });
+          if (activo.puntos.length > 1) marca(activo.puntos[0], 'punto', materialesRuta.inicio);
+          var llegada = activo.puntos[activo.puntos.length - 1];
+          marca(llegada, 'punto', materialesRuta.activa);
+          seleccionarZona(null, false, false);
+          aplicarVisibilidadNivel(activo.nivel, true);
+          var limites = new THREE.Box3().setFromPoints(activo.puntos.map(function (punto) {
+            return new THREE.Vector3().fromArray(punto);
+          }));
+          var centro = limites.getCenter(new THREE.Vector3());
+          var escala = Math.min(18, Math.max(5, limites.getSize(new THREE.Vector3()).length() * 0.68));
+          sincronizarCamaraDesdeVector(
+            centro.clone().add(new THREE.Vector3(0.63, 1.18, 0.92).multiplyScalar(escala)),
+            centro
+          );
+        }
+
         window.__maquetaCmd = function (cmd) {
           if (!cmd || !cmd.tipo) return;
           cancelarToquePendiente();
-          if (cmd.tipo === 'nivel') {
+          if (cmd.tipo === 'ruta') {
+            dibujarRuta(cmd.tramos, cmd.paso);
+          } else if (cmd.tipo === 'limpiar-ruta') {
+            limpiarRuta();
+          } else if (cmd.tipo === 'nivel') {
             vistaAereaNivel(cmd.nivel || 'completo');
           } else if (cmd.tipo === 'aerea') {
             vistaAereaNivel(cmd.nivel || nivelActivo);

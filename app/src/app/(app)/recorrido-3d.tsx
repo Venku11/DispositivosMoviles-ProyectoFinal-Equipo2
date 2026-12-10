@@ -2,7 +2,7 @@
 // maqueta arquitectónica en Three.js dentro de react-native-webview con selector de nivel,
 // vista aérea con etiquetas, entrada al interior, recorrido guiado y tarjeta con foto vinculada a Supabase.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { Lugar, LugarDetalle } from '@guia/compartido';
+import type { Categoria, Lugar, LugarDetalle } from '@guia/compartido';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   useCallback,
@@ -18,11 +18,14 @@ import {
   ActivityIndicator,
   BackHandler,
   Image,
+  KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -36,11 +39,16 @@ import {
   ICONO_CATEGORIA_ZONA,
   PARADAS_RECORRIDO_GUIADO,
   ZONAS_MAQUETA,
+  calcularRutaCampus,
+  normalizarTextoZona,
+  opcionesRutaCampus,
   resolverDatosTarjetaZona,
   resolverLugarDeReferencia,
   resolverNivelDeLugar,
   resolverZonaDeLugar,
   vincularZonaConLugar,
+  type OpcionRuta,
+  type TramoRuta,
   type VistaNivel,
   type ZonaMaqueta,
 } from '@/lib/maquetaCampus';
@@ -62,6 +70,8 @@ type ComandoMaqueta =
   | { tipo: 'aerea'; nivel: VistaNivel }
   | { tipo: 'interior'; nivel: VistaNivel; zonaId?: string | null }
   | { tipo: 'enfocar'; zonaId: string; nivel: VistaNivel; interior?: boolean }
+  | { tipo: 'ruta'; tramos: TramoRuta[]; paso: number }
+  | { tipo: 'limpiar-ruta' }
   | { tipo: 'etiquetas'; mostrar: boolean };
 
 export default function Recorrido3D() {
@@ -72,6 +82,12 @@ export default function Recorrido3D() {
   const webViewRef = useRef<WebViewHandle>(null);
 
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
+  const [categorias, setCategorias] = useState<Categoria[]>([]);
+  const [buscadorRuta, setBuscadorRuta] = useState(false);
+  const [origenRutaId, setOrigenRutaId] = useState('p1-entrada-principal');
+  const [destinoRutaId, setDestinoRutaId] = useState<string | null>(null);
+  const [errorRuta, setErrorRuta] = useState<string | null>(null);
+  const [rutaManual, setRutaManual] = useState<{ tramos: TramoRuta[]; paso: number } | null>(null);
   const [detalleCargado, setDetalleCargado] = useState<{ fila: Lugar; detalle: LugarDetalle }>();
   const numeroPeticion = useRef(0);
   const [error, setError] = useState<string | null>(null);
@@ -119,6 +135,12 @@ export default function Recorrido3D() {
   const lugarSinZonaId = zonaObjetivoId ? undefined : lugarSolicitado?.id;
 
   const lugaresPublicados = useMemo(() => lugares?.filter((lugar) => lugar.publicado) ?? [], [lugares]);
+  const opcionesRuta = useMemo(
+    () => opcionesRutaCampus(lugaresPublicados, new Map(categorias.map((categoria) => [categoria.id, categoria.nombre]))),
+    [lugaresPublicados, categorias],
+  );
+  const origenRuta = opcionesRuta.find((opcion) => opcion.id === origenRutaId);
+  const destinoRuta = opcionesRuta.find((opcion) => opcion.id === destinoRutaId);
   const lugaresPorZona = useMemo(() => {
     const mapa = new Map<string, Lugar | null>();
     for (const z of ZONAS_MAQUETA) {
@@ -163,6 +185,27 @@ export default function Recorrido3D() {
     const js = `window.__maquetaCmd && window.__maquetaCmd(${JSON.stringify(cmd)}); true;`;
     webViewRef.current?.injectJavaScript(js);
   }, []);
+
+  const finalizarRuta = useCallback(() => {
+    setRutaManual(null);
+    enviarComando({ tipo: 'limpiar-ruta' });
+  }, [enviarComando]);
+
+  useEffect(() => {
+    if (!escenaLista || !rutaManual) return;
+    setNivelActivo(rutaManual.tramos[rutaManual.paso].nivel);
+    setModoInterior(true);
+    enviarComando({ tipo: 'ruta', ...rutaManual });
+  }, [enviarComando, escenaLista, rutaManual]);
+
+  useEffect(() => {
+    if (!buscadorRuta || categorias.length) return;
+    let activo = true;
+    api.categorias.listar().then((lista) => {
+      if (activo) setCategorias(lista);
+    }).catch(() => {});
+    return () => { activo = false; };
+  }, [buscadorRuta, categorias.length]);
 
   useEffect(() => {
     if (!escenaLista || (!zonaObjetivoId && !lugarSinZonaId)) return;
@@ -240,6 +283,10 @@ export default function Recorrido3D() {
   useEffect(() => {
     if (!enFoco) return;
     const suscripcion = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (rutaManual) {
+        finalizarRuta();
+        return true;
+      }
       if (recorridoActivo) {
         setRecorridoActivo(false);
         return true;
@@ -257,7 +304,35 @@ export default function Recorrido3D() {
       return false;
     });
     return () => suscripcion.remove();
-  }, [enFoco, recorridoActivo, zonaSeleccionadaId, mostrarLugarSinZona, modoInterior, nivelActivo, enviarComando]);
+  }, [enFoco, rutaManual, finalizarRuta, recorridoActivo, zonaSeleccionadaId, mostrarLugarSinZona, modoInterior, nivelActivo, enviarComando]);
+
+  function abrirBuscadorRuta() {
+    setRecorridoActivo(false);
+    setErrorRuta(null);
+    setBuscadorRuta(true);
+  }
+
+  function iniciarRutaManual() {
+    if (!origenRuta?.nodoId || !destinoRuta?.nodoId) return;
+    const tramos = calcularRutaCampus(origenRuta.nodoId, destinoRuta.nodoId);
+    if (!tramos) {
+      setErrorRuta('No hay una conexión en la maqueta entre esos puntos.');
+      return;
+    }
+    setRecorridoActivo(false);
+    setZonaSeleccionadaId(null);
+    setMostrarLugarSinZona(false);
+    setRutaManual({ tramos, paso: 0 });
+    setBuscadorRuta(false);
+  }
+
+  function avanzarRuta(cambio: number) {
+    setRutaManual((ruta) => {
+      if (!ruta) return ruta;
+      const paso = Math.min(Math.max(0, ruta.paso + cambio), ruta.tramos.length - 1);
+      return { ...ruta, paso };
+    });
+  }
 
   function cambiarNivel(nivel: VistaNivel) {
     setMostrarLugarSinZona(false);
@@ -323,6 +398,7 @@ export default function Recorrido3D() {
       setRecorridoActivo(false);
       return;
     }
+    if (rutaManual) finalizarRuta();
     setRecorridoActivo(true);
     irAParada(indiceParada);
   }
@@ -357,6 +433,7 @@ export default function Recorrido3D() {
       if (datos.tipo === 'listo') {
         setEscenaLista(true);
       } else if (datos.tipo === 'seleccionar' && datos.zonaId) {
+        if (rutaManual) return;
         setRecorridoActivo(false);
         if (datos.moverCamara !== false) setModoInterior(false);
         setMostrarLugarSinZona(false);
@@ -368,6 +445,7 @@ export default function Recorrido3D() {
   }
 
   const paradaActual = PARADAS_RECORRIDO_GUIADO[indiceParada];
+  const tramoActual = rutaManual?.tramos[rutaManual.paso];
   const zonaTarjeta = datosTarjeta?.zona;
   const lugarReferencia = zonaTarjeta && !datosTarjeta?.lugar
     ? resolverLugarDeReferencia(zonaTarjeta, lugaresPorZona, lugaresPublicados)
@@ -427,6 +505,7 @@ export default function Recorrido3D() {
               <Pressable
                 key={nivel}
                 onPress={() => cambiarNivel(nivel)}
+                disabled={!!rutaManual}
                 style={[s.chipNivel, activo && s.chipNivelActivo]}
                 accessibilityRole="button"
                 accessibilityState={{ selected: activo }}
@@ -444,7 +523,20 @@ export default function Recorrido3D() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={s.filaAcciones}
         >
-          <Pressable style={s.botonHerramienta} onPress={activarVistaAerea} accessibilityRole="button">
+          <Pressable
+            style={[s.botonHerramienta, rutaManual && s.botonHerramientaActiva]}
+            onPress={abrirBuscadorRuta}
+            disabled={!escenaLista}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !escenaLista }}
+          >
+            <MaterialCommunityIcons name="routes" size={16} color={rutaManual ? colores.primarioTexto : colores.primario} />
+            <Text style={[s.botonHerramientaTexto, rutaManual && s.botonHerramientaTextoActivo]}>
+              ¿A dónde quieres ir?
+            </Text>
+          </Pressable>
+
+          <Pressable style={s.botonHerramienta} onPress={activarVistaAerea} disabled={!!rutaManual} accessibilityRole="button">
             <MaterialCommunityIcons name="drone" size={16} color={colores.primario} />
             <Text style={s.botonHerramientaTexto}>Vista aérea</Text>
           </Pressable>
@@ -452,6 +544,7 @@ export default function Recorrido3D() {
           <Pressable
             style={[s.botonHerramienta, modoInterior && s.botonHerramientaActiva]}
             onPress={alternarInterior}
+            disabled={!!rutaManual}
             accessibilityRole="button"
           >
             <MaterialCommunityIcons
@@ -523,7 +616,20 @@ export default function Recorrido3D() {
       )}
 
       {/* Tarjeta inferior del espacio seleccionado con vista previa fotográfica o respaldo */}
-      {datosTarjeta ? (
+      {rutaManual && tramoActual ? (
+        <View style={[s.tarjeta, { bottom: Math.max(insets.bottom, espacio.m) }]}>
+          <Text style={s.ubicacionTexto}>
+            Paso {rutaManual.paso + 1} de {rutaManual.tramos.length} · {ETIQUETA_NIVEL[tramoActual.nivel]}
+            {tramoActual.nivelLlegada !== tramoActual.nivel ? ` → ${ETIQUETA_NIVEL[tramoActual.nivelLlegada]}` : ''}
+          </Text>
+          <Text style={s.nombre} accessibilityLiveRegion="polite">{tramoActual.indicacion}</Text>
+          <View style={s.botonesRuta}>
+            <BotonRuta texto="Anterior" accion={() => avanzarRuta(-1)} deshabilitado={rutaManual.paso === 0} />
+            <BotonRuta texto="Siguiente" accion={() => avanzarRuta(1)} deshabilitado={rutaManual.paso === rutaManual.tramos.length - 1} />
+            <BotonRuta texto="Finalizar ruta" accion={finalizarRuta} />
+          </View>
+        </View>
+      ) : datosTarjeta ? (
         <View style={[s.tarjeta, { bottom: Math.max(insets.bottom, espacio.m) }]}>
           <View style={s.tarjetaEncabezado}>
             {mostrarFotoReal && datosTarjeta.fotoPortadaUrl ? (
@@ -674,7 +780,121 @@ export default function Recorrido3D() {
           </Text>
         </View>
       )}
+      {buscadorRuta && (
+        <BuscadorRuta
+          opciones={opcionesRuta}
+          origen={origenRuta}
+          destino={destinoRuta}
+          error={errorRuta}
+          alElegir={(campo, id) => {
+            setErrorRuta(null);
+            if (campo === 'origen') setOrigenRutaId(id);
+            else setDestinoRutaId(id);
+          }}
+          alIniciar={iniciarRutaManual}
+          alCerrar={() => setBuscadorRuta(false)}
+        />
+      )}
     </View>
+  );
+}
+
+function BotonRuta({ texto, accion, deshabilitado = false }: {
+  texto: string;
+  accion: () => void;
+  deshabilitado?: boolean;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: deshabilitado }}
+      disabled={deshabilitado}
+      onPress={accion}
+      style={[s.botonSecundario, deshabilitado && s.botonDeshabilitado]}
+    >
+      <Text style={s.botonSecundarioTexto}>{texto}</Text>
+    </Pressable>
+  );
+}
+
+type CampoRuta = 'origen' | 'destino';
+
+function BuscadorRuta({ opciones, origen, destino, error, alElegir, alIniciar, alCerrar }: {
+  opciones: OpcionRuta[];
+  origen?: OpcionRuta;
+  destino?: OpcionRuta;
+  error: string | null;
+  alElegir: (campo: CampoRuta, id: string) => void;
+  alIniciar: () => void;
+  alCerrar: () => void;
+}) {
+  const [campo, setCampo] = useState<CampoRuta>('destino');
+  const [consulta, setConsulta] = useState('');
+  const palabras = normalizarTextoZona(consulta).split(' ');
+  const resultados = opciones.filter((opcion) => palabras.every((palabra) => opcion.textoBusqueda.includes(palabra)));
+
+  return (
+    <Modal transparent animationType="fade" onRequestClose={alCerrar}>
+      <KeyboardAvoidingView style={s.fondoBuscador} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <View style={s.panelBuscador} accessibilityViewIsModal>
+          <View style={s.filaBuscador}>
+            <Text style={s.nombre}>¿A dónde quieres ir?</Text>
+            <Pressable onPress={alCerrar} accessibilityRole="button" accessibilityLabel="Cerrar buscador" hitSlop={8}>
+              <MaterialCommunityIcons name="close" size={23} color={colores.texto} />
+            </Pressable>
+          </View>
+          {(['origen', 'destino'] as const).map((opcion) => {
+            const titulo = opcion === 'origen' ? 'Punto de partida' : 'Destino';
+            const seleccion = opcion === 'origen' ? origen : destino;
+            return (
+              <Pressable
+                key={opcion}
+                accessibilityRole="button"
+                accessibilityState={{ selected: campo === opcion }}
+                onPress={() => { setCampo(opcion); setConsulta(''); }}
+                style={[s.campoRuta, campo === opcion && s.campoRutaActivo]}
+              >
+                <Text style={s.ubicacionTexto}>{titulo}</Text>
+                <Text style={s.nombre}>{seleccion ? `${seleccion.nombre} · ${seleccion.piso}` : 'Elegir destino'}</Text>
+              </Pressable>
+            );
+          })}
+          <TextInput
+            accessibilityLabel={campo === 'origen' ? 'Buscar punto de partida' : 'Buscar destino'}
+            placeholder="Busca por nombre, piso o categoría"
+            placeholderTextColor={colores.textoSuave}
+            value={consulta}
+            onChangeText={setConsulta}
+            autoCorrect={false}
+            style={s.entradaRuta}
+          />
+          <ScrollView style={s.resultadosRuta} keyboardShouldPersistTaps="handled">
+            {resultados.length === 0 && <Text style={s.ubicacionTexto}>No hay coincidencias.</Text>}
+            {resultados.map((opcion) => (
+              <Pressable
+                key={opcion.id}
+                accessibilityRole="button"
+                accessibilityState={{ disabled: !opcion.nodoId }}
+                disabled={!opcion.nodoId}
+                onPress={() => {
+                  alElegir(campo, opcion.id);
+                  setConsulta('');
+                  if (campo === 'origen') setCampo('destino');
+                }}
+                style={s.resultadoRuta}
+              >
+                <Text style={s.nombre}>{opcion.nombre}</Text>
+                <Text style={s.ubicacionTexto}>
+                  {opcion.piso} · {opcion.categoria}{opcion.nodoId ? '' : ' · Sin ubicación en la maqueta'}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+          {error && <Text style={s.ubicacionTexto} accessibilityLiveRegion="polite">{error}</Text>}
+          <BotonRuta texto="Iniciar ruta" accion={alIniciar} deshabilitado={!origen?.nodoId || !destino?.nodoId} />
+        </View>
+      </KeyboardAvoidingView>
+    </Modal>
   );
 }
 
@@ -867,6 +1087,15 @@ const s = StyleSheet.create({
   },
   botonPrimarioTexto: { color: colores.primarioTexto, fontWeight: '700', fontSize: 13 },
   botonDeshabilitado: { opacity: 0.5 },
+  botonesRuta: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
+  fondoBuscador: { flex: 1, justifyContent: 'center', padding: espacio.m, backgroundColor: 'rgba(0,0,0,0.42)' },
+  panelBuscador: { maxHeight: '90%', padding: espacio.m, gap: espacio.s, backgroundColor: colores.superficie, borderRadius: radio },
+  filaBuscador: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: espacio.s },
+  campoRuta: { padding: espacio.s, borderRadius: radio, borderWidth: 1, borderColor: colores.borde },
+  campoRutaActivo: { borderColor: colores.primario },
+  entradaRuta: { padding: espacio.s, borderRadius: radio, borderWidth: 1, borderColor: colores.borde, color: colores.texto },
+  resultadosRuta: { maxHeight: 220, flexShrink: 1 },
+  resultadoRuta: { paddingVertical: espacio.s, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colores.borde },
   notaSinRegistroTexto: { color: colores.textoSuave, fontSize: 12, fontStyle: 'italic' },
 
   ayudaInferior: {

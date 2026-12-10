@@ -310,6 +310,41 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
     return construirRecinto({ acabado: anexo.acabado, nivel: anexo.nivel }, anexo.geometria, anexo.ladoAcceso);
   }
 
+  function construirAgora(zona, g, suelo, grupo) {
+    var radio = Math.min(g.w, g.d) * 0.5;
+    var materialPiso = material('#C9BDAA');
+    // La media luna se abre hacia el este. Cada anillo es una grada continua.
+    function sector(interior, exterior, y, altura, acabado) {
+      var inicio = Math.PI / 2;
+      var fin = inicio + Math.PI;
+      var planta = new THREE.Shape();
+      planta.moveTo(0, exterior);
+      planta.absarc(0, 0, exterior, inicio, fin, false);
+      if (interior > 0) planta.absarc(0, 0, interior, fin, inicio, true);
+      else planta.lineTo(0, 0);
+      planta.closePath();
+      var geometria = new THREE.ExtrudeGeometry(planta, { depth: altura, bevelEnabled: false, curveSegments: 24 });
+      var grada = new THREE.Mesh(geometria, acabado);
+      grada.rotation.x = -Math.PI / 2;
+      grada.position.set(g.x, y, g.z);
+      grada.castShadow = grada.receiveShadow = true;
+      grada.userData.zonaId = zona.id;
+      grada.userData.nivel = zona.nivel;
+      grupo.add(grada);
+      interactivos.push(grada);
+    }
+    sector(0, radio, suelo - 0.16, 0.16, materialPiso);
+    sector(0, 1.73, suelo, 0.12, materiales.madera);
+    for (var fila = 0; fila < 4; fila++) {
+      var interior = radio * 0.43 + fila * radio * 0.133;
+      sector(interior, interior + radio * 0.13, suelo, 0.22 + fila * 0.22,
+        fila % 2 ? materiales.corte : materiales.muro);
+    }
+    bloque(grupo, materiales.acento, zona, g.x - 0.61, suelo + 0.65, g.z, 0.38, 1.06, 0.37);
+    bloque(grupo, materiales.blanco, zona, g.x - 0.61, suelo + 1.21, g.z, 0.51, 0.08, 0.47);
+    return { material: materialPiso, yEtiqueta: suelo + 1.28, suelo: suelo };
+  }
+
   function construirRecinto(zona, g, ladoAcceso, materialCompartido) {
     var tipo = zona.acabado;
     var grupo = niveles[zona.nivel];
@@ -320,9 +355,10 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
     );
     if (tipo === 'jardin' || tipo === 'patio' || tipo === 'acceso') yPiso = g.y + g.h / 2;
     if (tipo === 'estacionamiento') yPiso = -2.97;
+    if (tipo === 'agora') return construirAgora(zona, g, yPiso, grupo);
     var tipoSuelo = ({
       jardin: 'cesped', estacionamiento: 'pavimento', patio: 'pavimento',
-      acceso: 'pavimento', agora: 'pavimento', bano: 'sanitario',
+      acceso: 'pavimento', bano: 'sanitario',
       aula: 'madera', direccion: 'madera', psicologia: 'madera', auditorio: 'madera',
     })[tipo] || 'loseta';
     var base = new THREE.Color(g.color).lerp(new THREE.Color('#FFFFFF'), 0.82);
@@ -490,15 +526,11 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
       for (var fila = 0; fila < 4; fila++) {
         var alto = 0.18 + fila * 0.25;
         var z = g.d * (-0.12 + fila * 0.15);
-        if (tipo === 'auditorio') pieza('basalto', 0, alto / 2, z, ancho, alto, g.d * 0.145);
+        pieza('basalto', 0, alto / 2, z, ancho, alto, g.d * 0.145);
         [-0.27, -0.09, 0.09, 0.27].forEach(function (col) {
           var x = g.w * col;
-          // En el Ágora los módulos laterales avanzan hacia el escenario.
-          var zAsiento = tipo === 'agora' ? z - Math.abs(col) * g.d * 0.43 : z;
-          var color = tipo === 'agora' ? 'corte' : 'acento';
-          if (tipo === 'agora') pieza('basalto', x, alto / 2, zAsiento, ancho * 0.23, alto, g.d * 0.145);
-          pieza(color, x, alto + 0.15, zAsiento, g.w * 0.15, 0.30, 0.38);
-          pieza(color, x, alto + 0.4, zAsiento + 0.16, g.w * 0.15, 0.24, 0.10);
+          pieza('acento', x, alto + 0.15, z, g.w * 0.15, 0.30, 0.38);
+          pieza('acento', x, alto + 0.4, z + 0.16, g.w * 0.15, 0.24, 0.10);
         });
       }
       pieza('madera', 0, 0.2, -g.d * 0.34, ancho * 0.84, 0.4, g.d * 0.24);
@@ -617,7 +649,6 @@ function crearMaquetaVoxeles(THREE, escena, niveles, interactivos) {
       case 'biotecnologia': laboratorio(); break;
       case 'lobby':
       case 'servicios': recepcion(); break;
-      case 'agora':
       case 'auditorio': foro(); break;
       case 'bano': sanitarios(); break;
       case 'archivo':

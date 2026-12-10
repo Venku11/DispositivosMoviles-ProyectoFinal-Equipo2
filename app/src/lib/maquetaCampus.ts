@@ -517,6 +517,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Laboratorio de cómputo en la zona norte de Piso 2 para clases de programación, bases de datos y simulación.',
     aliases: ['laboratorio de computo 3', 'lab. computo 3', 'lab computo 3'],
     geometria: { x: -4.4, y: 5.15, z: -6.0, w: 5.8, h: 2.6, d: 4.2, color: '#742143' },
+    accesoVoxeles: 'oeste',
     camara: { pos: [-12, 15, -14], target: [-4.4, 5.0, -6.0] },
     camaraInterior: { pos: [-4.4, 5.5, -2.2], target: [-4.4, 5.0, -6.0] },
   },
@@ -533,6 +534,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Segundo laboratorio de cómputo en Piso 2, ubicado junto a las escaleras norte de acceso desde Piso 1.',
     aliases: ['laboratorio de computo 2', 'lab. computo 2', 'lab computo 2'],
     geometria: { x: 1.8, y: 5.15, z: -6.0, w: 5.8, h: 2.6, d: 4.2, color: '#872950' },
+    accesoVoxeles: 'este',
     camara: { pos: [9, 15, -14], target: [1.8, 5.0, -6.0] },
     camaraInterior: { pos: [5.5, 5.5, -6.0], target: [1.5, 5.0, -6.0] },
   },
@@ -554,6 +556,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'laboratorio de computo',
     ],
     geometria: { x: 1.8, y: 5.15, z: -1.4, w: 5.8, h: 2.6, d: 4.2, color: '#641C3B' },
+    accesoVoxeles: 'este',
     camara: { pos: [10, 15, -6], target: [1.8, 5.0, -1.4] },
     camaraInterior: { pos: [5.8, 5.5, -1.4], target: [1.5, 5.0, -1.4] },
   },
@@ -622,6 +625,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Oficina de Dirección del campus en la franja sur de Piso 2, entre Recursos Materiales y el acceso de escaleras sureste.',
     aliases: ['direccion'],
     geometria: { x: 1.2, y: 5.15, z: 11.1, w: 8.0, h: 2.6, d: 4.0, color: '#245B84' },
+    accesoVoxeles: 'norte',
     camara: { pos: [4, 15, 22], target: [1.2, 5.0, 11.1] },
     camaraInterior: { pos: [1.2, 5.5, 7.6], target: [1.2, 5.0, 11.1] },
   },
@@ -638,6 +642,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Área administrativa encargada de equipamiento, inventario y suministros en la esquina suroeste de Piso 2.',
     aliases: ['recursos materiales'],
     geometria: { x: -7.6, y: 5.15, z: 11.1, w: 8.6, h: 2.6, d: 4.0, color: '#B85F24' },
+    accesoVoxeles: 'norte',
     camara: { pos: [-14, 15, 22], target: [-7.6, 5.0, 11.1] },
     camaraInterior: { pos: [-5.5, 5.5, 7.6], target: [-7.6, 5.0, 11.1] },
   },
@@ -654,6 +659,7 @@ export const ZONAS_MAQUETA: ZonaMaqueta[] = [
       'Espacio de trabajo y descanso docente en Piso 2, ubicado junto al vacío y barandal del Domo.',
     aliases: ['sala de maestros'],
     geometria: { x: -4.4, y: 5.15, z: -1.4, w: 5.8, h: 2.6, d: 4.2, color: '#3B7AA8' },
+    accesoVoxeles: 'oeste',
     camara: { pos: [-13, 15, -3], target: [-4.4, 5.0, -1.4] },
     camaraInterior: { pos: [-9.0, 5.5, -1.4], target: [-4.4, 5.0, -1.4] },
   },
@@ -848,4 +854,254 @@ export function resolverDatosTarjetaZona(
     colorCategoria: detalleCoincide?.categoria?.color ?? COLOR_CATEGORIA_ZONA[zona.categoria],
     iconoRespaldo: ICONO_CATEGORIA_ZONA[zona.categoria],
   };
+}
+
+export type PuntoRuta = [x: number, y: number, z: number];
+export type TramoRuta = {
+  nivel: NivelCampus;
+  nivelLlegada: NivelCampus;
+  puntos: PuntoRuta[];
+  indicacion: string;
+};
+
+type NodoRuta = { nivel: NivelCampus; punto: PuntoRuta; nombre: string };
+
+// X crece hacia el este y Z hacia el sur, igual que en la escena vóxel.
+// Los nodos interiores están en puertas o pasillos. Los puntos intermedios
+// reproducen los giros de los accesos, las rampas y los descansos.
+const PASOS_CAMPUS: Record<string, NodoRuta> = {
+  'p1-entrada-principal': { nivel: 'p1', punto: [-4.7, -.27, 19.65], nombre: 'Entrada principal' },
+  'p1-lobby': { nivel: 'p1', punto: [-5.2, .05, 10.15], nombre: 'Lobby' },
+  'lobby-oeste': { nivel: 'p1', punto: [-11.87, .05, 7.8], nombre: 'el lado oeste del Lobby' },
+  'lobby-este': { nivel: 'p1', punto: [5.47, .05, 7.76], nombre: 'el lado este del Lobby' },
+  'paso-laboratorios': { nivel: 'p1', punto: [5.47, -.43, 6.25], nombre: 'el pasillo de laboratorios' },
+  'paso-central': { nivel: 'p1', punto: [5.47, -.43, -.4], nombre: 'la intersección de los laboratorios' },
+  'paso-oficinas': { nivel: 'p1', punto: [5.47, .05, -6.08], nombre: 'el pasillo entre las oficinas' },
+  'paso-domo': { nivel: 'p1', punto: [-11.45, -.43, 3.65], nombre: 'el acceso oeste del Domo' },
+  'p1-domo': { nivel: 'p1', punto: [-9.55, -.43, 3.65], nombre: 'Domo' },
+  'paso-aulas': { nivel: 'p1', punto: [-11.45, -.5, -7.3], nombre: 'el pasillo de las Aulas' },
+  'patio-sur': { nivel: 'p1', punto: [-8.4, -.375, -10.92], nombre: 'el borde sur del Patio' },
+  'p1-patio-maniobras': { nivel: 'p1', punto: [-4.9, -.375, -13.2], nombre: 'Patio de maniobras' },
+  'escalera-norte': { nivel: 'p1', punto: [.75, -.375, -10.15], nombre: 'las escaleras norte' },
+  'plaza-sur': { nivel: 'p1', punto: [5.1, -.27, 14.45], nombre: 'la explanada sur' },
+  'plaza-este': { nivel: 'p1', punto: [12.89, .05, 14.25], nombre: 'la galería sureste' },
+  'escalera-auditorio': { nivel: 'p1', punto: [11.88, .05, 10.89], nombre: 'el descanso del Auditorio' },
+  'p1-auditorio': { nivel: 'p1', punto: [9.06, -.8, 10.5], nombre: 'Auditorio' },
+  'escalera-caseta': { nivel: 'p1', punto: [12.48, 0, 18.26], nombre: 'las escaleras de vigilancia' },
+  'escalera-caseta-pb': { nivel: 'pb', punto: [12.48, -3, 16.5], nombre: 'el descanso de Planta Baja' },
+  'pb-estacionamiento': { nivel: 'pb', punto: [2.7, -2.97, 7.5], nombre: 'Estacionamiento' },
+  'pb-areas-verdes': { nivel: 'pb', punto: [-7.4, -2.675, -4.6], nombre: 'Áreas verdes' },
+  'llegada-domo': { nivel: 'p2', punto: [-9.76, 3.8, 5.45], nombre: 'el barandal oeste' },
+  'llegada-norte': { nivel: 'p2', punto: [6.43, 3.8, -8.34], nombre: 'el acceso norte del Piso 2' },
+  'llegada-sur': { nivel: 'p2', punto: [11.88, 3.8, 10.29], nombre: 'el acceso sureste del Piso 2' },
+  'p2-oeste': { nivel: 'p2', punto: [-10.55, 3.8, 8.62], nombre: 'el pasillo oeste' },
+  'p2-sur': { nivel: 'p2', punto: [6.05, 3.8, 8.63], nombre: 'el pasillo sur' },
+  'p2-este': { nivel: 'p2', punto: [6.05, 3.8, 1.12], nombre: 'el pasillo este' },
+  'p2-norte': { nivel: 'p2', punto: [6.05, 3.8, -4.3], nombre: 'el pasillo norte' },
+};
+
+type EnlaceRuta = [desde: string, hasta: string, giros?: PuntoRuta[], ida?: string, vuelta?: string];
+
+const ENLACES_CAMPUS: EnlaceRuta[] = [
+  ['p1-entrada-principal', 'p1-lobby', [
+    [-7.85, -.26, 15.42], [-2.75, -.16, 15.42], [-2.75, -.16, 13.92],
+    [-7.85, -.06, 13.92], [-7.85, -.06, 12.42], [-5.2, .05, 12.42],
+  ], 'Sigue la rampa en zigzag y entra por el Lobby.', 'Sal del Lobby por la rampa en zigzag hacia la Entrada principal.'],
+  ['p1-lobby', 'lobby-oeste', [[-11.87, .05, 10.15]]],
+  ['p1-lobby', 'lobby-este', [[5.47, .05, 10.15]]],
+  ['lobby-oeste', 'paso-domo', [[-11.87, -.43, 4.35], [-11.87, -.43, 3.65]],
+    'Baja por la rampa oeste del Lobby hacia el Domo.', 'Sube por la rampa oeste hasta el Lobby.'],
+  ['paso-domo', 'p1-domo'], ['paso-domo', 'paso-aulas'],
+  ['paso-aulas', 'patio-sur', [[-11.45, -.5, -9.75], [-8.4, -.375, -9.75]]],
+  ['patio-sur', 'p1-patio-maniobras'],
+  ['p1-patio-maniobras', 'escalera-norte', [[.75, -.375, -13.2]]],
+  ['lobby-este', 'paso-laboratorios', undefined, 'Baja tres escalones al pasillo de laboratorios.',
+    'Sube tres escalones para volver al Lobby.'],
+  ['paso-laboratorios', 'paso-central'], ['paso-central', 'paso-oficinas', [[5.47, -.43, -1.9], [5.47, .05, -2.6]]],
+  ['paso-oficinas', 'escalera-norte', [[5.6, .05, -8.1], [4.8, -.375, -10.15]]],
+  ['p1-entrada-principal', 'plaza-sur', [[5.1, -.27, 19.65]]],
+  ['lobby-este', 'plaza-sur', [[5.47, .05, 10.55], [5.1, -.27, 12.2]]],
+  ['plaza-sur', 'plaza-este', [[8.1, 0, 14.3], [12.89, .05, 14.25]]],
+  ['plaza-este', 'escalera-auditorio', [[12.89, .05, 10.89]]],
+  ['plaza-este', 'escalera-caseta', [[12.48, 0, 14.25]]],
+  ['escalera-auditorio', 'p1-auditorio', [[9.06, -.8, 10.89]], 'Baja por el primer tramo del caracol al Auditorio.',
+    'Sube por el caracol hasta el descanso del Piso 1.'],
+  ['escalera-caseta', 'escalera-caseta-pb', [[16.74, -1.5, 18.26], [16.74, -1.5, 16.5]],
+    'Baja por las escaleras de vigilancia a Planta Baja.', 'Sube las escaleras de vigilancia al Piso 1.'],
+  ['escalera-caseta-pb', 'pb-estacionamiento', [[12.48, -3, 13], [5.5, -2.97, 13], [5.5, -2.97, 7.5]]],
+  ['pb-estacionamiento', 'pb-areas-verdes', [[-6.9, -2.97, 7.5], [-6.9, -2.97, -1.2]]],
+  ['p1-domo', 'llegada-domo', [[-9.05, -.43, 3.65], [-4.45, 1.69, 3.65], [-4.45, 1.69, 5.45]],
+    'Sube por las escaleras del Domo al barandal oeste del Piso 2.', 'Baja por las escaleras del Domo al Piso 1.'],
+  ['escalera-norte', 'llegada-norte', [[5.6, 3.8, -10.15], [6.43, 3.8, -10.15]],
+    'Sube por las escaleras norte del Patio y gira hacia el pasillo del Piso 2.',
+    'Baja por las escaleras norte hacia el Patio de maniobras.'],
+  ['escalera-auditorio', 'llegada-sur', [[11.88, .75, 12.92], [9.06, 1.85, 12.92], [9.06, 2.55, 10.89], [11.88, 3.8, 10.89]],
+    'Sube por el caracol cuadrado del Auditorio al Piso 2.', 'Baja por el caracol cuadrado hasta el descanso del Piso 1.'],
+  ['llegada-domo', 'p2-oeste', [[-10.55, 3.8, 5.45]]],
+  ['p2-oeste', 'p2-sur'], ['p2-sur', 'p2-este'], ['p2-este', 'p2-norte'],
+  ['llegada-norte', 'p2-norte', [[6.05, 3.8, -8.08]]],
+  ['llegada-sur', 'p2-sur', [[11.88, 3.8, 8.63]]],
+];
+
+// Cada destino restante se conecta por el lado de su puerta. Los anexos
+// comparten la red de la maqueta aunque no tengan una fila en Supabase.
+const ACCESOS_CAMPUS: [id: string, desde: string, punto: PuntoRuta, giros?: PuntoRuta[]][] = [
+  ['pb-caseta-vigilancia', 'escalera-caseta-pb', [9.9, -2.95, 19.82], [[13.25, -3, 16.5], [13.25, -3, 19.82]]],
+  ['p1-caseta-vigilancia', 'escalera-caseta', [9.9, .05, 19.82], [[12.35, .05, 19.82]]],
+  ['p1-agora', 'plaza-este', [17.35, -.05, 16.55], [[13.25, .05, 18.95], [18.2, -.05, 18.95], [18.2, -.05, 16.55]]],
+  ['p1-aulas', 'paso-aulas', [-18.4, -.5, -12], [[-11.9, -.5, -12]]],
+  ['p1-entrada-patio-maniobras', 'p1-aulas', [-20.5, .15, -17.9], [[-11.9, -.5, -12], [-11.9, -.5, -16.65], [-20.5, -.5, -16.65]]],
+  ['p1-banos-afuera', 'escalera-norte', [9.6, -.55, -14.1], [[6.45, -.375, -10.15], [6.45, -.375, -14.1]]],
+  ['p1-lab-electronica', 'paso-laboratorios', [4.43, -.43, 4.1], [[5.47, -.43, 4.1]]],
+  ['p1-lab-fisica', 'paso-central', [4.43, -.43, -.4]],
+  ['p1-lab-biotec-2', 'paso-laboratorios', [6.36, -.43, 3.65], [[5.47, -.43, 3.65]]],
+  ['p1-lab-biotec-1', 'paso-central', [6.36, -.43, -.1], [[5.47, -.43, -.1]]],
+  ['p1-banos-abajo', 'paso-oficinas', [6.36, .05, -3.6], [[5.47, .05, -3.6]]],
+  ['p1-enfermeria', 'paso-oficinas', [6.36, .05, -6.8], [[5.47, .05, -6.8]]],
+  ['p1-oficinas-biotec', 'paso-oficinas', [1.8, .05, -5.6], [[1.8, .05, -6.08]]],
+  ['p1-anexo-oficinas-oeste', 'paso-oficinas', [-5.24, .05, -5.6], [[-5.24, .05, -6.08]]],
+  ['p1-anexo-oficinas-norte', 'paso-oficinas', [1.8, .05, -6.54], [[1.8, .05, -6.08]]],
+  ['p1-anexo-aula', 'paso-oficinas', [-5.24, .05, -6.54], [[-5.24, .05, -6.08]]],
+  ['p1-anexo-oficina-auditorio', 'lobby-este', [6.36, .05, 6.68], [[5.47, .05, 6.68]]],
+  ['p2-psicologia', 'p2-oeste', [-9.8, 3.85, -3.83], [[-10.55, 3.8, -3.7]]],
+  ['p2-sala-maestros', 'p2-oeste', [-7.35, 3.85, -1.4], [[-10.55, 3.8, -1.4]]],
+  ['p2-lab-computo-3', 'p2-oeste', [-7.35, 3.85, -6], [[-10.55, 3.8, -3.68], [-7.45, 3.8, -3.68], [-7.45, 3.8, -6]]],
+  ['p2-lab-computo-2', 'p2-norte', [4.76, 3.85, -6], [[6.05, 3.8, -6]]],
+  ['p2-lab-computo-1', 'p2-este', [4.76, 3.85, -1.4], [[6.05, 3.8, -1.4]]],
+  ['p2-servicios-escolares', 'p2-este', [4.78, 3.85, 4.4], [[6.05, 3.8, 4.4]]],
+  ['p2-banos-arriba', 'p2-este', [7.05, 3.85, -1.725], [[6.05, 3.8, -1.725]]],
+  ['p2-oficinas', 'p2-este', [7.05, 3.85, 3.05], [[6.05, 3.8, 3.05]]],
+  ['p2-anexo-oficina-norte', 'p2-norte', [7.05, 3.85, -4.025], [[6.05, 3.8, -4.025]]],
+  ['p2-anexo-aula-norte', 'p2-norte', [7.05, 3.85, -6.4], [[6.05, 3.8, -6.4]]],
+  ['p2-direccion', 'p2-sur', [1.2, 3.85, 9.03], [[1.2, 3.8, 8.63]]],
+  ['p2-recursos-materiales', 'p2-oeste', [-7.6, 3.85, 9.03], [[-7.6, 3.8, 8.63]]],
+];
+
+for (const [id, padre, punto, giros] of ACCESOS_CAMPUS) {
+  const zona = ZONAS_MAQUETA.find((z) => z.id === id) ?? ANEXOS_VOXELES.find((z) => z.id === id);
+  if (!zona) continue;
+  PASOS_CAMPUS[id] = { nivel: zona.nivel, punto, nombre: zona.nombre };
+  ENLACES_CAMPUS.push([padre, id, giros, `Ve hacia ${zona.nombre}.`]);
+}
+
+const METADATOS_DESTINOS = [
+  ...ZONAS_MAQUETA.map((zona) => ({
+    id: zona.id, nombre: zona.nombre, nivel: zona.nivel, categoria: NOMBRE_CATEGORIA_ZONA[zona.categoria],
+    aliases: zona.aliases,
+  })),
+  ...ANEXOS_VOXELES.map((zona) => ({
+    id: zona.id, nombre: zona.nombre, nivel: zona.nivel, categoria: 'Académico y Oficinas', aliases: [],
+  })),
+];
+
+export type OpcionRuta = {
+  id: string;
+  nombre: string;
+  piso: string;
+  categoria: string;
+  nodoId: string | null;
+  textoBusqueda: string;
+};
+
+export function opcionesRutaCampus(
+  lugares: readonly Lugar[],
+  categorias: ReadonlyMap<number, string>,
+): OpcionRuta[] {
+  const vinculados = new Map<string, Lugar>();
+  const sinVinculo: Lugar[] = [];
+  for (const lugar of lugares) {
+    if (!lugar.publicado) continue;
+    const nivel = resolverNivelDeLugar(lugar.piso);
+    const nombre = normalizarTextoZona(lugar.nombre);
+    const exactos = METADATOS_DESTINOS.filter((zona) => normalizarTextoZona(zona.nombre) === nombre);
+    const modelado = resolverZonaDeLugar(lugar);
+    const destino = exactos.find((zona) => zona.nivel === nivel) ?? modelado
+      ?? (exactos.length === 1 ? exactos[0] : null);
+    if (destino && !vinculados.has(destino.id)) vinculados.set(destino.id, lugar);
+    else sinVinculo.push(lugar);
+  }
+  const opciones = METADATOS_DESTINOS.map(({ id, nombre, nivel, categoria, aliases }) => {
+    const lugar = vinculados.get(id);
+    const piso = ETIQUETA_NIVEL[nivel];
+    const etiqueta = lugar?.nombre ?? nombre;
+    const tipo = categorias.get(lugar?.categoria_id ?? -1) ?? categoria;
+    return {
+      id, nombre: etiqueta, piso, categoria: tipo, nodoId: PASOS_CAMPUS[id] ? id : null,
+      textoBusqueda: normalizarTextoZona([nombre, etiqueta, piso, tipo, ...aliases].join(' ')),
+    };
+  });
+  for (const lugar of sinVinculo) {
+    const categoria = categorias.get(lugar.categoria_id ?? -1) ?? 'Sin categoría';
+    const piso = lugar.piso?.trim() || 'Piso sin indicar';
+    const coincidencia = [...vinculados].find(([, otro]) =>
+      normalizarTextoZona(otro.nombre) === normalizarTextoZona(lugar.nombre)
+      && resolverNivelDeLugar(otro.piso) === resolverNivelDeLugar(lugar.piso),
+    );
+    opciones.push({
+      id: lugar.id, nombre: lugar.nombre, piso, categoria, nodoId: coincidencia?.[0] ?? null,
+      textoBusqueda: normalizarTextoZona(`${lugar.nombre} ${piso} ${categoria}`),
+    });
+  }
+  return opciones.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es') || a.piso.localeCompare(b.piso, 'es'));
+}
+
+export function calcularRutaCampus(origen: string, destino: string): TramoRuta[] | null {
+  const llegada = PASOS_CAMPUS[destino];
+  if (!PASOS_CAMPUS[origen] || !llegada) return null;
+
+  type Conexion = { hasta: string; costo: number; tramo: TramoRuta };
+  const conexiones = new Map<string, Conexion[]>();
+  function agregar(desde: string, hasta: string, giros: PuntoRuta[], indicacion?: string) {
+    const a = PASOS_CAMPUS[desde];
+    const b = PASOS_CAMPUS[hasta];
+    const puntos = [a.punto, ...giros, b.punto];
+    let costo = 0;
+    for (let i = 1; i < puntos.length; i++) {
+      const [x, y, z] = puntos[i];
+      const [xa, ya, za] = puntos[i - 1];
+      costo += Math.hypot(x - xa, z - za, 2 * (y - ya));
+    }
+    const tramo = { nivel: a.nivel, nivelLlegada: b.nivel, puntos, indicacion: indicacion ?? `Avanza hacia ${b.nombre}.` };
+    const vecinos = conexiones.get(desde) ?? [];
+    vecinos.push({ hasta, costo, tramo });
+    conexiones.set(desde, vecinos);
+  }
+  for (const [a, b, giros = [], ida, vuelta] of ENLACES_CAMPUS) {
+    agregar(a, b, giros, ida);
+    agregar(b, a, [...giros].reverse(), vuelta);
+  }
+
+  const distancias = new Map<string, number>([[origen, 0]]);
+  const anteriores = new Map<string, { desde: string; tramo: TramoRuta }>();
+  const pendientes = new Set([origen]);
+  while (pendientes.size) {
+    const actual = [...pendientes].reduce((mejor, nodo) =>
+      (distancias.get(nodo) ?? Infinity) < (distancias.get(mejor) ?? Infinity) ? nodo : mejor,
+    );
+    if (actual === destino) break;
+    pendientes.delete(actual);
+    const distancia = distancias.get(actual) ?? Infinity;
+    for (const conexion of conexiones.get(actual) ?? []) {
+      const candidato = distancia + conexion.costo;
+      if (candidato >= (distancias.get(conexion.hasta) ?? Infinity)) continue;
+      distancias.set(conexion.hasta, candidato);
+      anteriores.set(conexion.hasta, { desde: actual, tramo: conexion.tramo });
+      pendientes.add(conexion.hasta);
+    }
+  }
+  if (!distancias.has(destino)) return null;
+
+  const ruta: TramoRuta[] = [{
+    nivel: llegada.nivel,
+    nivelLlegada: llegada.nivel,
+    puntos: [llegada.punto],
+    indicacion: origen === destino ? `Ya estás en ${llegada.nombre}.` : `Llegaste a ${llegada.nombre}.`,
+  }];
+  for (let nodo = destino; nodo !== origen;) {
+    const anterior = anteriores.get(nodo);
+    if (!anterior) return null;
+    ruta.push(anterior.tramo);
+    nodo = anterior.desde;
+  }
+  return ruta.reverse();
 }
