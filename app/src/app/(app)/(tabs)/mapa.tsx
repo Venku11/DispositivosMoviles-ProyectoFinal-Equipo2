@@ -72,6 +72,12 @@ export default function Mapa() {
     [lugares, categoriaId],
   );
   const seleccionado = visibles.find((l) => l.id === seleccionadoId) ?? null;
+  const lugaresConMarcador = visibles.filter(
+    (lugar) =>
+      Number.isFinite(lugar.latitud) && Math.abs(lugar.latitud) <= 90 &&
+      Number.isFinite(lugar.longitud) && Math.abs(lugar.longitud) <= 180,
+  );
+  const seleccionadoTieneMarcador = seleccionado !== null && lugaresConMarcador.includes(seleccionado);
 
   // Solo se muestran las categorías que tienen al menos un lugar.
   const categoriasConLugares = categorias.filter((c) =>
@@ -84,15 +90,15 @@ export default function Mapa() {
   }
 
   function abrirDetalle(id: string) {
-    router.push({ pathname: '/lugar/[id]', params: { id, origen: 'mapa' } });
+    router.push({ pathname: '/(app)/lugar/[id]', params: { id, origen: 'mapa', desde: 'mapa' } });
   }
 
   return (
     <View style={s.pantalla}>
       <MapaCampus
-        lugares={visibles}
+        lugares={lugaresConMarcador}
         colorDe={colorDe}
-        seleccionadoId={seleccionado?.id ?? null}
+        seleccionadoId={seleccionadoTieneMarcador ? seleccionado?.id ?? null : null}
         onSeleccionar={setSeleccionadoId}
       />
 
@@ -155,8 +161,13 @@ export default function Mapa() {
           lugar={seleccionado}
           categoria={nombreCategoria.get(seleccionado.categoria_id ?? -1) ?? null}
           color={colorDe(seleccionado)}
+          tieneMarcador={seleccionadoTieneMarcador}
           onCerrar={() => setSeleccionadoId(null)}
           onAbrir={() => abrirDetalle(seleccionado.id)}
+          onAbrirAR={() => router.push({
+            pathname: '/(app)/ar/[id]',
+            params: { id: seleccionado.id, origen: 'mapa', desde: 'mapa' },
+          })}
         />
       )}
     </View>
@@ -193,14 +204,18 @@ function TarjetaLugar({
   lugar,
   categoria,
   color,
+  tieneMarcador,
   onCerrar,
   onAbrir,
+  onAbrirAR,
 }: {
   lugar: Lugar;
   categoria: string | null;
   color: string;
+  tieneMarcador: boolean;
   onCerrar: () => void;
   onAbrir: () => void;
+  onAbrirAR: () => void;
 }) {
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
 
@@ -238,17 +253,23 @@ function TarjetaLugar({
 
       <View style={s.acciones}>
         <Pressable style={[s.accion, s.accionPrincipal]} onPress={onAbrir} accessibilityRole="button">
-          <Text style={s.accionPrincipalTexto}>Ver detalle</Text>
+          <Text style={s.accionPrincipalTexto}>Ver ficha</Text>
         </Pressable>
-        <Pressable
-          style={s.accion}
-          onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
-          accessibilityRole="button"
-        >
-          <MaterialCommunityIcons name="walk" size={18} color={colores.primario} />
-          <Text style={s.accionTexto}>Cómo llegar</Text>
+        <Pressable style={s.accion} onPress={onAbrirAR} accessibilityRole="button">
+          <Text style={s.accionTexto}>Ver en AR</Text>
         </Pressable>
+        {tieneMarcador && (
+          <Pressable
+            style={s.accion}
+            onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
+            accessibilityRole="button"
+          >
+            <MaterialCommunityIcons name="walk" size={18} color={colores.primario} />
+            <Text style={s.accionTexto}>Cómo llegar</Text>
+          </Pressable>
+        )}
       </View>
+      {!tieneMarcador && <Text style={s.suave}>Este lugar aún no tiene coordenadas en el mapa.</Text>}
     </View>
   );
 }
@@ -339,9 +360,10 @@ const s = StyleSheet.create({
   categoria: { color: colores.texto, fontWeight: '600' },
   suave: { color: colores.textoSuave },
   borrador: { color: colores.textoSuave, fontStyle: 'italic' },
-  acciones: { flexDirection: 'row', gap: espacio.s },
+  acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
   accion: {
     flex: 1,
+    minWidth: 90,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',

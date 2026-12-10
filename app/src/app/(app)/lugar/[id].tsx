@@ -4,7 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { puede, type LugarDetalle } from '@guia/compartido';
 import * as Location from 'expo-location';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -22,7 +22,9 @@ import {
 import { Boton, MensajeError } from '@/componentes/Formulario';
 import { colores, espacio, radio } from '@/componentes/tema';
 import { useSesion } from '@/contexto/Sesion';
+import { resolverZonaDeLugar } from '@/lib/maquetaCampus';
 import { api } from '@/lib/supabase';
+import { useLugarEnTiempoReal } from '@/lib/useLugarEnTiempoReal';
 
 const ORIGENES = ['catalogo', 'qr', 'mapa', 'ar'] as const;
 type Origen = (typeof ORIGENES)[number];
@@ -52,47 +54,37 @@ export default function DetalleLugar() {
   const { perfil } = useSesion();
   const [fijandoUbicacion, setFijandoUbicacion] = useState(false);
 
-  // undefined = cargando, null = el lugar no existe (o ya no se puede ver).
-  const [lugar, setLugar] = useState<LugarDetalle | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
+  const { lugar, error, reintentar } = useLugarEnTiempoReal(id);
   const [esFavorito, setEsFavorito] = useState(false);
   const [guardandoFavorito, setGuardandoFavorito] = useState(false);
   const [fotoActual, setFotoActual] = useState(0);
-  const visitaRegistrada = useRef(false);
-
-  const cargar = useCallback(async () => {
-    setError(null);
-    try {
-      const [datos, favoritos] = await Promise.all([
-        api.lugares.obtener(id),
-        api.favoritos.ids().catch(() => new Set<string>()),
-      ]);
-      setLugar(datos);
-      setEsFavorito(favoritos.has(id));
-      // La visita se registra una sola vez, y solo si el lugar existe.
-      if (datos && !visitaRegistrada.current) {
-        visitaRegistrada.current = true;
-        api.visitas.registrar(id, leerOrigen(origen)).catch(() => {});
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo cargar el lugar.');
-    }
-  }, [id, origen]);
+  const visitaRegistrada = useRef<string | null>(null);
 
   useEffect(() => {
-    void cargar();
-  }, [cargar]);
+    let activo = true;
+    setEsFavorito(false);
+    api.favoritos.ids().then((favoritos) => {
+      if (activo) setEsFavorito(favoritos.has(id));
+    }).catch(() => {});
+    return () => { activo = false; };
+  }, [id]);
+
+  useEffect(() => {
+    if (!lugar || visitaRegistrada.current === id) return;
+    visitaRegistrada.current = id;
+    api.visitas.registrar(id, leerOrigen(origen)).catch(() => {});
+  }, [id, lugar, origen]);
 
   // Si se abrió sin historial previo desde recorrido-3d, el botón Atrás vuelve al recorrido.
   useEffect(() => {
     if (!enFoco || desde !== 'recorrido-3d') return;
     const suscripcion = BackHandler.addEventListener('hardwareBackPress', () => {
       if (router.canGoBack()) return false;
-      router.replace('/(app)/recorrido-3d');
+      router.replace({ pathname: '/(app)/recorrido-3d', params: { lugarId: id } });
       return true;
     });
     return () => suscripcion.remove();
-  }, [enFoco, desde, router]);
+  }, [enFoco, desde, id, router]);
 
   async function alternarFavorito() {
     if (guardandoFavorito) return;
@@ -117,7 +109,7 @@ export default function DetalleLugar() {
   // para poder regresar tanto al detalle como al recorrido 3D si se originó allí.
   function abrirAR() {
     router.push({
-      pathname: '/ar/[id]',
+      pathname: '/(app)/ar/[id]',
       params: {
         id,
         origen: leerOrigen(origen),
@@ -127,10 +119,27 @@ export default function DetalleLugar() {
     });
   }
 
+  function abrir3D() {
+    if (!lugar) return;
+    const zona = resolverZonaDeLugar(lugar);
+    const destino = {
+      pathname: '/(app)/recorrido-3d' as const,
+      params: { lugarId: id, ...(zona ? { zonaId: zona.id } : {}), desde: 'lugar' },
+    };
+    if (desde === 'recorrido-3d' && router.canGoBack()) {
+      router.dismissTo(destino);
+    } else {
+      router.push(destino);
+    }
+  }
+
   // Regresa a las pestañas y abre el mapa con este lugar seleccionado.
   // t cambia en cada toque para que el mapa reaccione aunque sea el mismo lugar.
   function abrirMapa() {
-    router.dismissTo({ pathname: '/mapa', params: { lugar: id, t: String(Date.now()) } });
+    router.dismissTo({
+      pathname: '/mapa',
+      params: { lugar: id, t: String(Date.now()), desde: desde ?? 'lugar' },
+    });
   }
 
   // Solo guías y admins (en el celular): guarda la posición GPS actual como coordenadas
@@ -162,7 +171,7 @@ export default function DetalleLugar() {
               api.lugares
                 .actualizar(id, { latitud, longitud })
                 .then(() => {
-                  setLugar((actual) => (actual ? { ...actual, latitud, longitud } : actual));
+                  reintentar();
                   Alert.alert('Listo', 'Se guardaron las coordenadas del lugar.');
                 })
                 .catch((e: unknown) =>
@@ -192,7 +201,7 @@ export default function DetalleLugar() {
       {error && lugar === undefined ? (
         <View style={s.centro}>
           <MensajeError mensaje={error} />
-          <Boton titulo="Reintentar" variante="texto" onPress={() => void cargar()} />
+          <Boton titulo="Reintentar" variante="texto" onPress={reintentar} />
         </View>
       ) : lugar === undefined ? (
         <View style={s.centro}>
@@ -232,7 +241,7 @@ export default function DetalleLugar() {
             {imagenes.length > 1 && (
               <View style={s.contador}>
                 <Text style={s.contadorTexto}>
-                  {fotoActual + 1} / {imagenes.length}
+                  {Math.min(fotoActual + 1, imagenes.length)} / {imagenes.length}
                 </Text>
               </View>
             )}
@@ -282,10 +291,8 @@ export default function DetalleLugar() {
             ) : null}
 
             <View style={s.botones}>
-              <Boton
-                titulo={lugar.modelo_url ? 'Ver en AR' : 'Ver en AR / 3D'}
-                onPress={abrirAR}
-              />
+              <Boton titulo="Ver 3D" onPress={abrir3D} />
+              <Boton titulo="Ver en AR" onPress={abrirAR} />
               <Boton titulo="Ver en el mapa" variante="texto" onPress={abrirMapa} />
             </View>
 

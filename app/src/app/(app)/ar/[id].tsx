@@ -5,9 +5,8 @@
 //   junto con la ficha flotante del lugar.
 // - Registra siempre la visita con api.visitas.registrar(id, 'ar').
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import type { LugarDetalle } from '@guia/compartido';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -25,6 +24,7 @@ import { Boton, MensajeError } from '@/componentes/Formulario';
 import { colores, espacio, radio } from '@/componentes/tema';
 import { generarHtmlVisorAR3D } from '@/lib/escena3dHtml';
 import { api } from '@/lib/supabase';
+import { useLugarEnTiempoReal } from '@/lib/useLugarEnTiempoReal';
 
 export default function PantallaAR() {
   const { id, origen, desde, regreso } = useLocalSearchParams<{
@@ -37,52 +37,41 @@ export default function PantallaAR() {
   const enFoco = useIsFocused();
   const insets = useSafeAreaInsets();
 
-  const [lugar, setLugar] = useState<LugarDetalle | null | undefined>(undefined);
-  const [error, setError] = useState<string | null>(null);
+  const { lugar, error, reintentar } = useLugarEnTiempoReal(id);
   const [fichaVisible, setFichaVisible] = useState(true);
-  const [usarRespaldo3D, setUsarRespaldo3D] = useState(false);
-  const visitaRegistrada = useRef(false);
-
-  const cargar = useCallback(async () => {
-    setError(null);
-    try {
-      const datos = await api.lugares.obtener(id);
-      setLugar(datos);
-      setUsarRespaldo3D(false);
-      if (datos && !visitaRegistrada.current) {
-        visitaRegistrada.current = true;
-        api.visitas.registrar(id, 'ar').catch(() => {});
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'No se pudo cargar la vista AR.');
-    }
-  }, [id]);
+  const [modeloEnRespaldo, setModeloEnRespaldo] = useState<string | null>(null);
+  const modeloUrl = lugar?.modelo_url ?? null;
+  const usarRespaldo3D = modeloUrl !== null && modeloUrl === modeloEnRespaldo;
+  const visitaRegistrada = useRef<string | null>(null);
 
   useEffect(() => {
-    void cargar();
-  }, [cargar]);
+    if (!lugar || visitaRegistrada.current === id) return;
+    visitaRegistrada.current = id;
+    api.visitas.registrar(id, 'ar').catch(() => {});
+  }, [id, lugar]);
 
   // Si se abrió sin historial previo desde recorrido-3d, el botón Atrás vuelve al recorrido.
   useEffect(() => {
     if (!enFoco || desde !== 'recorrido-3d') return;
     const suscripcion = BackHandler.addEventListener('hardwareBackPress', () => {
       if (router.canGoBack()) return false;
-      router.replace('/(app)/recorrido-3d');
+      router.replace({ pathname: '/(app)/recorrido-3d', params: { lugarId: id } });
       return true;
     });
     return () => suscripcion.remove();
-  }, [enFoco, desde, router]);
+  }, [enFoco, desde, id, router]);
 
   function irACampus3D() {
+    const destino = { pathname: '/(app)/recorrido-3d' as const, params: { lugarId: id } };
     if (desde === 'recorrido-3d') {
       if (regreso !== 'lugar' && router.canGoBack()) {
         router.back();
         return;
       }
-      router.dismissTo('/(app)/recorrido-3d');
+      router.dismissTo(destino);
       return;
     }
-    router.push('/(app)/recorrido-3d');
+    router.replace(destino);
   }
 
   function volverAlLugar() {
@@ -90,8 +79,8 @@ export default function PantallaAR() {
       router.back();
       return;
     }
-    router.push({
-      pathname: '/lugar/[id]',
+    router.replace({
+      pathname: '/(app)/lugar/[id]',
       params: {
         id,
         origen: origen ?? 'ar',
@@ -137,7 +126,7 @@ export default function PantallaAR() {
     try {
       const datos = JSON.parse(evento.nativeEvent.data) as { tipo?: string };
       if (datos.tipo === 'error-modelo') {
-        setUsarRespaldo3D(true);
+        setModeloEnRespaldo(modeloUrl);
       }
     } catch {
       // Ignorar mensajes desconocidos.
@@ -153,7 +142,7 @@ export default function PantallaAR() {
       {error && lugar === undefined ? (
         <View style={s.centro}>
           <MensajeError mensaje={error} />
-          <Boton titulo="Reintentar" variante="texto" onPress={() => void cargar()} />
+          <Boton titulo="Reintentar" variante="texto" onPress={reintentar} />
         </View>
       ) : lugar === undefined ? (
         <View style={s.centro}>
@@ -206,7 +195,7 @@ export default function PantallaAR() {
             {lugar.modelo_url && (
               <Pressable
                 style={s.pildoraBoton}
-                onPress={() => setUsarRespaldo3D((v) => !v)}
+                onPress={() => setModeloEnRespaldo(usarRespaldo3D ? null : modeloUrl)}
                 accessibilityRole="button"
               >
                 <MaterialCommunityIcons name="cube-outline" size={16} color={colores.primario} />

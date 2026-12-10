@@ -3,6 +3,7 @@ import { puede, type Categoria, type Lugar } from '@guia/compartido';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Cargando } from '../componentes/Guardias';
+import { AccionesVistaPreviaLugar } from '../componentes/VistaPreviaLugar';
 import { useSesion } from '../contexto/Sesion';
 import { api } from '../lib/supabase';
 
@@ -215,6 +216,7 @@ export function Lugares() {
                         </td>
                         <td>
                           <div className="lugares-acciones">
+                            <AccionesVistaPreviaLugar id={lugar.id} />
                             {puede.editarContenido(perfil) && (
                               <button
                                 className="boton-texto"

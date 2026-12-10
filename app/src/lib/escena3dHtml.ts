@@ -29,6 +29,9 @@ export type ZonaParaEscena = {
   };
 };
 
+export const SCRIPT_MODEL_VIEWER =
+  'https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js';
+
 function escaparHtml(texto: string): string {
   return texto
     .replace(/&/g, '&amp;')
@@ -41,8 +44,10 @@ function escaparHtml(texto: string): string {
 export function generarHtmlRecorrido3D(
   zonas: ZonaParaEscena[],
   colorPrimario: string,
+  enfoque?: { nivel: 'completo' | ZonaParaEscena['nivel']; zonaId?: string },
 ): string {
   const zonasJson = JSON.stringify(zonas).replace(/</g, '\\u003c');
+  const enfoqueJson = JSON.stringify(enfoque ?? null).replace(/</g, '\\u003c');
   const primario = escaparHtml(colorPrimario);
 
   return `<!DOCTYPE html>
@@ -53,13 +58,14 @@ export function generarHtmlRecorrido3D(
   <title>Recorrido 3D UPIIT</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
-    html, body { width: 100%; height: 100%; overflow: hidden; background: #ECE8EA; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    html, body { width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #ECE8EA; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
     #lienzo { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
     #etiquetas { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
     .etiqueta {
       position: absolute;
       transform: translate(-50%, -100%);
       pointer-events: auto;
+      touch-action: none;
       display: inline-flex;
       align-items: center;
       gap: 5px;
@@ -485,12 +491,13 @@ export function generarHtmlRecorrido3D(
           var btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'etiqueta' + (zona.esPrincipal ? '' : ' secundaria');
+          btn.dataset.zonaId = zona.id;
           btn.innerHTML =
             (zona.vinculadaBD ? '<span class="punto-bd"></span>' : '') +
             '<span>' + zona.etiquetaCorta + '</span>';
           btn.addEventListener('click', function (ev) {
-            ev.stopPropagation();
-            seleccionarZona(zona.id, true);
+            // Los toques y clics con puntero se resuelven junto con los gestos del lienzo.
+            if (ev.detail === 0) seleccionarZona(zona.id, true);
           });
           capaEtiquetas.appendChild(btn);
           elementosEtiqueta[zona.id] = btn;
@@ -506,15 +513,20 @@ export function generarHtmlRecorrido3D(
         var spherical = { theta: 0.72, phi: 0.96, radius: 46 };
         var goalSpherical = { theta: 0.72, phi: 0.96, radius: 46 };
         var animandoVuelo = false;
+        var radioMinimo = 3.2;
+        var radioMaximo = 64;
+        var phiMinimo = 0.14;
+        var phiMaximo = 1.44;
 
         function sincronizarCamaraDesdeVector(pos, target) {
           var offset = pos.clone().sub(target);
-          var r = Math.max(offset.length(), 4);
-          var phi = Math.acos(Math.min(Math.max(offset.y / r, -0.98), 0.98));
+          var r = Math.max(offset.length(), 0.01);
+          var phi = Math.acos(THREE.MathUtils.clamp(offset.y / r, -1, 1));
           var theta = Math.atan2(offset.x, offset.z);
-          goalSpherical.radius = r;
-          goalSpherical.phi = Math.min(Math.max(phi, 0.14), 1.48);
-          goalSpherical.theta = theta;
+          var giro = theta - spherical.theta;
+          goalSpherical.radius = THREE.MathUtils.clamp(r, radioMinimo, radioMaximo);
+          goalSpherical.phi = THREE.MathUtils.clamp(phi, phiMinimo, phiMaximo);
+          goalSpherical.theta = spherical.theta + Math.atan2(Math.sin(giro), Math.cos(giro));
           camGoalTarget.copy(target);
           animandoVuelo = true;
         }
@@ -531,102 +543,186 @@ export function generarHtmlRecorrido3D(
         }
         aplicarCamaraInmediata();
 
-        // Controles táctiles y de mouse (1 dedo orbita, 2 dedos zoom/pan)
-        var punteros = {};
-        var prevDist = 0;
-        var prevMid = null;
-        var dragDist = 0;
-        var lastTapPos = null;
+        var superficie = document.body;
+        var punteros = new Map();
+        var inicio = null;
+        var toquePosible = false;
+        var arrastrando = false;
+        var pellizcoAnterior = null;
+        var toquePendiente = null;
+        var umbralToque = 8;
+        var intervaloDobleToque = 285;
 
-        function distanciaPunteros() {
-          var keys = Object.keys(punteros);
-          if (keys.length < 2) return 0;
-          var a = punteros[keys[0]];
-          var b = punteros[keys[1]];
-          return Math.hypot(a.x - b.x, a.y - b.y);
-        }
-        function puntoMedio() {
-          var keys = Object.keys(punteros);
-          var a = punteros[keys[0]];
-          var b = punteros[keys[1]];
-          return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        function medirPellizco() {
+          if (punteros.size !== 2) return null;
+          var par = punteros.values();
+          var a = par.next().value;
+          var b = par.next().value;
+          return {
+            x: (a.x + b.x) / 2,
+            y: (a.y + b.y) / 2,
+            distancia: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)),
+          };
         }
 
-        lienzo.addEventListener('pointerdown', function (e) {
-          punteros[e.pointerId] = { x: e.clientX, y: e.clientY };
-          dragDist = 0;
-          lastTapPos = { x: e.clientX, y: e.clientY };
-          if (Object.keys(punteros).length === 2) {
-            prevDist = distanciaPunteros();
-            prevMid = puntoMedio();
+        function cancelarToquePendiente() {
+          if (!toquePendiente) return;
+          clearTimeout(toquePendiente.temporizador);
+          toquePendiente = null;
+        }
+
+        function tomarControlDeCamara() {
+          cancelarToquePendiente();
+          if (!animandoVuelo) return;
+          Object.assign(goalSpherical, spherical);
+          camGoalTarget.copy(camTarget);
+          animandoVuelo = false;
+        }
+
+        function limitarObjetivo() {
+          camGoalTarget.x = THREE.MathUtils.clamp(camGoalTarget.x, -30, 30);
+          camGoalTarget.z = THREE.MathUtils.clamp(camGoalTarget.z, -32, 28);
+        }
+
+        superficie.addEventListener('pointerdown', function (e) {
+          var etiqueta = e.target.closest('.etiqueta');
+          if ((e.target !== lienzo && !etiqueta) || e.button !== 0) return;
+          superficie.setPointerCapture(e.pointerId);
+          var punto = { x: e.clientX, y: e.clientY };
+          punteros.set(e.pointerId, punto);
+          if (punteros.size === 1) {
+            inicio = { x: punto.x, y: punto.y, zonaId: etiqueta ? etiqueta.dataset.zonaId : null };
+            toquePosible = true;
+            arrastrando = false;
+            return;
           }
+          tomarControlDeCamara();
+          toquePosible = false;
+          pellizcoAnterior = medirPellizco();
         });
 
-        lienzo.addEventListener('pointermove', function (e) {
-          if (!punteros[e.pointerId]) return;
-          var prev = punteros[e.pointerId];
-          var dx = e.clientX - prev.x;
-          var dy = e.clientY - prev.y;
-          punteros[e.pointerId] = { x: e.clientX, y: e.clientY };
-          dragDist += Math.hypot(dx, dy);
-
-          var cantidad = Object.keys(punteros).length;
-          if (cantidad === 1) {
-            goalSpherical.theta -= dx * 0.0075;
-            goalSpherical.phi = Math.min(Math.max(goalSpherical.phi - dy * 0.0075, 0.14), 1.48);
-          } else if (cantidad === 2) {
-            var d = distanciaPunteros();
-            if (prevDist > 0) {
-              var factor = prevDist / Math.max(d, 10);
-              goalSpherical.radius = Math.min(Math.max(goalSpherical.radius * factor, 5), 85);
+        superficie.addEventListener('pointermove', function (e) {
+          var anterior = punteros.get(e.pointerId);
+          if (!anterior) return;
+          var punto = { x: e.clientX, y: e.clientY };
+          punteros.set(e.pointerId, punto);
+          if (punteros.size === 1) {
+            if (!arrastrando) {
+              if (Math.hypot(punto.x - inicio.x, punto.y - inicio.y) < umbralToque) return;
+              arrastrando = true;
+              toquePosible = false;
+              tomarControlDeCamara();
             }
-            prevDist = d;
-            var mid = puntoMedio();
-            if (prevMid) {
-              var panScale = goalSpherical.radius * 0.0018;
-              var forward = new THREE.Vector3();
-              camera.getWorldDirection(forward);
-              forward.y = 0;
-              forward.normalize();
-              var right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
-              camGoalTarget.addScaledVector(right, -(mid.x - prevMid.x) * panScale);
-              camGoalTarget.addScaledVector(forward, (mid.y - prevMid.y) * panScale);
-            }
-            prevMid = mid;
+            goalSpherical.theta -= (punto.x - anterior.x) * 0.0055;
+            goalSpherical.phi = THREE.MathUtils.clamp(
+              goalSpherical.phi - (punto.y - anterior.y) * 0.0055, phiMinimo, phiMaximo
+            );
+            return;
           }
+          var pellizco = medirPellizco();
+          if (!pellizco || !pellizcoAnterior) return;
+          var factor = Math.pow(pellizcoAnterior.distancia / pellizco.distancia, 0.85);
+          goalSpherical.radius = THREE.MathUtils.clamp(
+            goalSpherical.radius * factor, radioMinimo, radioMaximo
+          );
+          var escalaPan = 2 * spherical.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+            / Math.max(1, lienzo.clientHeight);
+          var lateral = (pellizcoAnterior.x - pellizco.x) * escalaPan;
+          var longitudinal = (pellizco.y - pellizcoAnterior.y) * escalaPan;
+          var seno = Math.sin(spherical.theta);
+          var coseno = Math.cos(spherical.theta);
+          camGoalTarget.x += lateral * coseno - longitudinal * seno;
+          camGoalTarget.z -= lateral * seno + longitudinal * coseno;
+          limitarObjetivo();
+          pellizcoAnterior = pellizco;
         });
 
         function soltarPuntero(e) {
-          var eraUnPuntero = Object.keys(punteros).length === 1;
-          delete punteros[e.pointerId];
-          prevDist = 0;
-          prevMid = null;
-          if (eraUnPuntero && dragDist < 9 && lastTapPos) {
-            detectarToque(lastTapPos.x, lastTapPos.y);
+          if (!punteros.has(e.pointerId)) return;
+          var seleccionar = e.type === 'pointerup' && toquePosible && punteros.size === 1
+            && Math.hypot(e.clientX - inicio.x, e.clientY - inicio.y) < umbralToque;
+          punteros.delete(e.pointerId);
+          toquePosible = false;
+          pellizcoAnterior = medirPellizco();
+          if (punteros.size === 1) {
+            inicio = punteros.values().next().value;
+            arrastrando = false;
+          } else if (seleccionar) {
+            procesarToque(inicio, e.pointerType);
           }
         }
-        lienzo.addEventListener('pointerup', soltarPuntero);
-        lienzo.addEventListener('pointercancel', soltarPuntero);
+        superficie.addEventListener('pointerup', soltarPuntero);
+        superficie.addEventListener('pointercancel', soltarPuntero);
+        superficie.addEventListener('lostpointercapture', soltarPuntero);
         lienzo.addEventListener('wheel', function (e) {
           e.preventDefault();
-          goalSpherical.radius = Math.min(Math.max(goalSpherical.radius * (1 + e.deltaY * 0.001), 5), 85);
+          tomarControlDeCamara();
+          goalSpherical.radius = THREE.MathUtils.clamp(
+            goalSpherical.radius * Math.exp(e.deltaY * 0.001), radioMinimo, radioMaximo
+          );
         }, { passive: false });
 
-        // Raycasting al tocar un bloque
         var raycaster = new THREE.Raycaster();
         var ndc = new THREE.Vector2();
-        function detectarToque(cx, cy) {
-          ndc.x = (cx / window.innerWidth) * 2 - 1;
-          ndc.y = -(cy / window.innerHeight) * 2 + 1;
+        var planoObjetivo = new THREE.Plane(new THREE.Vector3(0, 1, 0));
+        var puntoEnPlano = new THREE.Vector3();
+
+        function impactoEnZona(toque) {
+          var rect = lienzo.getBoundingClientRect();
+          ndc.x = ((toque.x - rect.left) / rect.width) * 2 - 1;
+          ndc.y = 1 - ((toque.y - rect.top) / rect.height) * 2;
           raycaster.setFromCamera(ndc, camera);
           var visibles = interactivos.filter(function (m) {
             var z = mapaZonas[m.userData.zonaId].zona;
             return nivelActivo === 'completo' || z.nivel === nivelActivo;
           });
-          var hits = raycaster.intersectObjects(visibles, false);
-          if (hits.length > 0) {
-            seleccionarZona(hits[0].object.userData.zonaId, true);
+          return raycaster.intersectObjects(visibles, false)[0];
+        }
+
+        function centrarToque(zonaId, impacto) {
+          planoObjetivo.constant = -camTarget.y;
+          var punto = impacto && impacto.object.userData.zonaId === zonaId
+            ? impacto.point
+            : zonaId
+              ? new THREE.Vector3().fromArray(mapaZonas[zonaId].zona.camara.target)
+              : raycaster.ray.intersectPlane(planoObjetivo, puntoEnPlano);
+          tomarControlDeCamara();
+          if (punto) {
+            camGoalTarget.copy(punto);
+            limitarObjetivo();
           }
+          goalSpherical.radius = Math.max(radioMinimo, goalSpherical.radius * 0.65);
+          animandoVuelo = true;
+          if (zonaId) seleccionarZona(zonaId, true, false);
+        }
+
+        function confirmarToquePendiente() {
+          var pendiente = toquePendiente;
+          cancelarToquePendiente();
+          if (pendiente && pendiente.zonaId) seleccionarZona(pendiente.zonaId, true, false);
+        }
+
+        function procesarToque(toque, tipoPuntero) {
+          var impacto = impactoEnZona(toque);
+          var zonaId = toque.zonaId || (impacto && impacto.object.userData.zonaId);
+          if (tipoPuntero === 'mouse') {
+            if (zonaId) seleccionarZona(zonaId, true);
+            return;
+          }
+          var ahora = performance.now();
+          if (toquePendiente && ahora - toquePendiente.tiempo <= intervaloDobleToque
+            && Math.hypot(toque.x - toquePendiente.x, toque.y - toquePendiente.y) < 28) {
+            centrarToque(zonaId, impacto);
+            return;
+          }
+          confirmarToquePendiente();
+          toquePendiente = {
+            x: toque.x,
+            y: toque.y,
+            zonaId: zonaId,
+            tiempo: ahora,
+            temporizador: setTimeout(confirmarToquePendiente, intervaloDobleToque),
+          };
         }
 
         // ===================================================================
@@ -677,7 +773,7 @@ export function generarHtmlRecorrido3D(
           }
         }
 
-        function seleccionarZona(zonaId, notificarRN) {
+        function seleccionarZona(zonaId, notificarRN, moverCamara) {
           if (zonaActivaId && mapaZonas[zonaActivaId]) {
             var prev = mapaZonas[zonaActivaId];
             prev.material.emissive.setHex(0x000000);
@@ -690,18 +786,21 @@ export function generarHtmlRecorrido3D(
             cur.material.emissive.set(PRIMARIO);
             cur.material.emissiveIntensity = 0.45;
             if (elementosEtiqueta[zonaId]) elementosEtiqueta[zonaId].classList.add('activa');
-            sincronizarCamaraDesdeVector(
-              new THREE.Vector3(cur.zona.camara.pos[0], cur.zona.camara.pos[1], cur.zona.camara.pos[2]),
-              new THREE.Vector3(cur.zona.camara.target[0], cur.zona.camara.target[1], cur.zona.camara.target[2])
-            );
+            if (moverCamara !== false) {
+              sincronizarCamaraDesdeVector(
+                new THREE.Vector3(cur.zona.camara.pos[0], cur.zona.camara.pos[1], cur.zona.camara.pos[2]),
+                new THREE.Vector3(cur.zona.camara.target[0], cur.zona.camara.target[1], cur.zona.camara.target[2])
+              );
+            }
           }
           if (notificarRN) {
-            enviarRN({ tipo: 'seleccionar', zonaId: zonaId });
+            enviarRN({ tipo: 'seleccionar', zonaId: zonaId, moverCamara: moverCamara !== false });
           }
         }
 
         window.__maquetaCmd = function (cmd) {
           if (!cmd || !cmd.tipo) return;
+          cancelarToquePendiente();
           if (cmd.tipo === 'nivel') {
             vistaAereaNivel(cmd.nivel || 'completo');
           } else if (cmd.tipo === 'aerea') {
@@ -759,7 +858,7 @@ export function generarHtmlRecorrido3D(
         function animar() {
           requestAnimationFrame(animar);
           var dt = Math.min(reloj.getDelta(), 0.05);
-          var factor = Math.min(1, dt * (animandoVuelo ? 6.0 : 10.0));
+          var factor = 1 - Math.exp(-dt * (animandoVuelo ? 6 : 15));
 
           spherical.theta += (goalSpherical.theta - spherical.theta) * factor;
           spherical.phi += (goalSpherical.phi - spherical.phi) * factor;
@@ -768,6 +867,8 @@ export function generarHtmlRecorrido3D(
 
           if (
             Math.abs(goalSpherical.radius - spherical.radius) < 0.08 &&
+            Math.abs(goalSpherical.theta - spherical.theta) < 0.01 &&
+            Math.abs(goalSpherical.phi - spherical.phi) < 0.01 &&
             camTarget.distanceTo(camGoalTarget) < 0.08
           ) {
             animandoVuelo = false;
@@ -784,7 +885,9 @@ export function generarHtmlRecorrido3D(
           renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
-        vistaAereaNivel('completo');
+        var enfoque = ${enfoqueJson};
+        vistaAereaNivel(enfoque ? enfoque.nivel : 'completo');
+        if (enfoque && enfoque.zonaId) seleccionarZona(enfoque.zonaId, false);
         estadoEl.classList.add('oculto');
         enviarRN({ tipo: 'listo' });
         animar();
@@ -819,7 +922,7 @@ export function generarHtmlVisorAR3D(opciones: {
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>AR - ${nombreEsc}</title>
-  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/3.5.0/model-viewer.min.js"></script>
+  <script id="motor-modelo" type="module" src="${SCRIPT_MODEL_VIEWER}"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body { width: 100%; height: 100%; overflow: hidden; background: #F7F5F6; font-family: system-ui, -apple-system, sans-serif; }
@@ -883,12 +986,14 @@ export function generarHtmlVisorAR3D(opciones: {
       visor.addEventListener('load', function () {
         aviso.classList.add('oculto');
       });
-      visor.addEventListener('error', function () {
-        aviso.textContent = 'No se pudo cargar el archivo .glb; gira la vista o abre la ficha.';
+      function usarRespaldo() {
+        aviso.textContent = 'No se pudo cargar el modelo 3D.';
         if (window.ReactNativeWebView && window.ReactNativeWebView.postMessage) {
           window.ReactNativeWebView.postMessage(JSON.stringify({ tipo: 'error-modelo' }));
         }
-      });
+      }
+      visor.addEventListener('error', usarRespaldo);
+      document.getElementById('motor-modelo').addEventListener('error', usarRespaldo);
     })();
   </script>
 </body>

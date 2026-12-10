@@ -3,7 +3,7 @@
 // vista aérea con etiquetas, entrada al interior, recorrido guiado y tarjeta con foto vinculada a Supabase.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { Lugar, LugarDetalle } from '@guia/compartido';
-import { Stack, useIsFocused, useRouter } from 'expo-router';
+import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import {
   useCallback,
   useEffect,
@@ -31,9 +31,14 @@ import { colores, espacio, radio } from '@/componentes/tema';
 import { generarHtmlRecorrido3D, type ZonaParaEscena } from '@/lib/escena3dHtml';
 import {
   ETIQUETA_NIVEL,
+  COLOR_CATEGORIA_ZONA,
+  ICONO_CATEGORIA_ZONA,
   PARADAS_RECORRIDO_GUIADO,
   ZONAS_MAQUETA,
   resolverDatosTarjetaZona,
+  resolverLugarDeReferencia,
+  resolverNivelDeLugar,
+  resolverZonaDeLugar,
   vincularZonaConLugar,
   type VistaNivel,
   type ZonaMaqueta,
@@ -60,15 +65,18 @@ type ComandoMaqueta =
 
 export default function Recorrido3D() {
   const router = useRouter();
+  const { zonaId, lugarId } = useLocalSearchParams<{ zonaId?: string; lugarId?: string }>();
   const enFoco = useIsFocused();
   const insets = useSafeAreaInsets();
   const webViewRef = useRef<WebViewHandle>(null);
 
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
-  const [detallesPorId, setDetallesPorId] = useState<Record<string, LugarDetalle>>({});
+  const [detalleCargado, setDetalleCargado] = useState<{ fila: Lugar; detalle: LugarDetalle }>();
+  const numeroPeticion = useRef(0);
   const [error, setError] = useState<string | null>(null);
   const [nivelActivo, setNivelActivo] = useState<VistaNivel>('completo');
   const [zonaSeleccionadaId, setZonaSeleccionadaId] = useState<string | null>(null);
+  const [mostrarLugarSinZona, setMostrarLugarSinZona] = useState(false);
   const [modoInterior, setModoInterior] = useState(false);
   const [mostrarEtiquetas, setMostrarEtiquetas] = useState(true);
   const [escenaLista, setEscenaLista] = useState(false);
@@ -79,11 +87,14 @@ export default function Recorrido3D() {
   const [indiceParada, setIndiceParada] = useState(0);
 
   const cargarLugares = useCallback(async () => {
+    const peticion = ++numeroPeticion.current;
     try {
       const lista = await api.lugares.listar();
+      if (peticion !== numeroPeticion.current) return;
       setLugares(lista);
       setError(null);
     } catch (e) {
+      if (peticion !== numeroPeticion.current) return;
       // Si falla la carga inicial, permitimos abrir la maqueta con información de referencia.
       setLugares((prev) => prev ?? []);
       setError(e instanceof Error ? e.message : 'No se pudieron cargar los datos de Supabase.');
@@ -91,19 +102,29 @@ export default function Recorrido3D() {
   }, []);
 
   useEffect(() => {
+    const cancelar = api.lugares.suscribirse(() => void cargarLugares());
     void cargarLugares();
+    return () => {
+      cancelar();
+      numeroPeticion.current++;
+    };
   }, [cargarLugares]);
 
-  useEffect(() => api.lugares.suscribirse(() => void cargarLugares()), [cargarLugares]);
+  const lugarSolicitado = lugares?.find((lugar) => lugar.id === lugarId);
+  const zonaSolicitada = ZONAS_MAQUETA.find((zona) => zona.id === zonaId)
+    ?? (lugarSolicitado ? resolverZonaDeLugar(lugarSolicitado) : null);
+  const zonaObjetivoId = zonaSolicitada?.id;
+  const nivelObjetivo = zonaSolicitada?.nivel ?? resolverNivelDeLugar(lugarSolicitado?.piso ?? null);
+  const lugarSinZonaId = zonaObjetivoId ? undefined : lugarSolicitado?.id;
 
+  const lugaresPublicados = useMemo(() => lugares?.filter((lugar) => lugar.publicado) ?? [], [lugares]);
   const lugaresPorZona = useMemo(() => {
     const mapa = new Map<string, Lugar | null>();
-    const lista = lugares ?? [];
     for (const z of ZONAS_MAQUETA) {
-      mapa.set(z.id, vincularZonaConLugar(z, lista));
+      mapa.set(z.id, vincularZonaConLugar(z, lugaresPublicados));
     }
     return mapa;
-  }, [lugares]);
+  }, [lugaresPublicados]);
 
   // Se congela el HTML inicial una vez cargados los lugares para no reiniciar la cámara en recargas.
   const htmlInicial = useMemo(() => {
@@ -128,43 +149,76 @@ export default function Recorrido3D() {
     webViewRef.current?.injectJavaScript(js);
   }, []);
 
+  useEffect(() => {
+    if (!escenaLista || (!zonaObjetivoId && !lugarSinZonaId)) return;
+    setRecorridoActivo(false);
+    setModoInterior(false);
+    setNivelActivo(nivelObjetivo);
+    setZonaSeleccionadaId(zonaObjetivoId ?? null);
+    setMostrarLugarSinZona(!!lugarSinZonaId);
+    if (zonaObjetivoId) {
+      enviarComando({ tipo: 'enfocar', zonaId: zonaObjetivoId, nivel: nivelObjetivo });
+    } else {
+      enviarComando({ tipo: 'nivel', nivel: nivelObjetivo });
+    }
+  }, [escenaLista, zonaObjetivoId, nivelObjetivo, lugarSinZonaId, lugarId, enviarComando]);
+
   const zonaSeleccionada: ZonaMaqueta | null = useMemo(
     () => ZONAS_MAQUETA.find((z) => z.id === zonaSeleccionadaId) ?? null,
     [zonaSeleccionadaId],
   );
-  const lugarVinculado: Lugar | null = zonaSeleccionada
-    ? (lugaresPorZona.get(zonaSeleccionada.id) ?? null)
-    : null;
+  const lugarVinculado = zonaSeleccionada
+    ? (zonaSeleccionada.id === zonaObjetivoId && lugarSolicitado?.publicado
+        ? lugarSolicitado
+        : lugaresPorZona.get(zonaSeleccionada.id) ?? null)
+    : (mostrarLugarSinZona ? lugarSolicitado ?? null : null);
 
   // Enriquecemos la tarjeta con el detalle completo de Supabase (categoría y galería) sin registrar visita.
   useEffect(() => {
     if (!lugarVinculado) return;
-    if (detallesPorId[lugarVinculado.id]) return;
 
     let activo = true;
     api.lugares
       .obtener(lugarVinculado.id)
       .then((detalle) => {
         if (!activo || !detalle) return;
-        setDetallesPorId((prev) => ({ ...prev, [detalle.id]: detalle }));
+        setDetalleCargado({ fila: lugarVinculado, detalle });
       })
       .catch(() => {});
 
     return () => {
       activo = false;
     };
-  }, [lugarVinculado, detallesPorId]);
+  }, [lugarVinculado]);
 
   const datosTarjeta = useMemo(() => {
-    if (!zonaSeleccionada) return null;
-    const detalle = lugarVinculado ? detallesPorId[lugarVinculado.id] : null;
-    return resolverDatosTarjetaZona(zonaSeleccionada, lugares ?? [], detalle);
-  }, [zonaSeleccionada, lugarVinculado, detallesPorId, lugares]);
+    const detalle = detalleCargado?.fila === lugarVinculado ? detalleCargado.detalle : null;
+    if (zonaSeleccionada) {
+      return resolverDatosTarjetaZona(
+        zonaSeleccionada,
+        lugaresPublicados,
+        detalle,
+        lugarVinculado ?? undefined,
+      );
+    }
+    if (!lugarVinculado) return null;
+    return {
+      zona: null,
+      lugar: lugarVinculado,
+      titulo: lugarVinculado.nombre,
+      ubicacion: [lugarVinculado.edificio, lugarVinculado.piso].filter(Boolean).join(' · ') || 'Campus UPIIT',
+      categoriaNombre: detalle?.categoria?.nombre,
+      descripcion: 'Este lugar todavía no tiene un espacio asignado en la maqueta.',
+      fotoPortadaUrl: lugarVinculado.foto_portada_url ?? detalle?.fotos[0]?.url ?? null,
+      colorCategoria: detalle?.categoria?.color ?? COLOR_CATEGORIA_ZONA.comun,
+      iconoRespaldo: ICONO_CATEGORIA_ZONA.comun,
+    };
+  }, [zonaSeleccionada, lugarVinculado, detalleCargado, lugaresPublicados]);
 
   // Reinicia el control de error de imagen al cambiar de espacio o URL.
   useEffect(() => {
     setFotoFallidaUrl(null);
-  }, [zonaSeleccionadaId, datosTarjeta?.fotoPortadaUrl]);
+  }, [datosTarjeta?.lugar?.id, zonaSeleccionadaId, datosTarjeta?.fotoPortadaUrl]);
 
   // Intercepta el botón/gesto físico Atrás en Android para cerrar primero estados internos
   // (recorrido guiado, tarjeta seleccionada o modo interior) antes de salir de la pantalla.
@@ -175,8 +229,9 @@ export default function Recorrido3D() {
         setRecorridoActivo(false);
         return true;
       }
-      if (zonaSeleccionadaId !== null) {
+      if (zonaSeleccionadaId !== null || mostrarLugarSinZona) {
         setZonaSeleccionadaId(null);
+        setMostrarLugarSinZona(false);
         return true;
       }
       if (modoInterior) {
@@ -187,9 +242,10 @@ export default function Recorrido3D() {
       return false;
     });
     return () => suscripcion.remove();
-  }, [enFoco, recorridoActivo, zonaSeleccionadaId, modoInterior, nivelActivo, enviarComando]);
+  }, [enFoco, recorridoActivo, zonaSeleccionadaId, mostrarLugarSinZona, modoInterior, nivelActivo, enviarComando]);
 
   function cambiarNivel(nivel: VistaNivel) {
+    setMostrarLugarSinZona(false);
     setRecorridoActivo(false);
     setModoInterior(false);
     setNivelActivo(nivel);
@@ -240,6 +296,7 @@ export default function Recorrido3D() {
       setIndiceParada(normalizado);
       setNivelActivo(zona.nivel);
       setZonaSeleccionadaId(zona.id);
+      setMostrarLugarSinZona(false);
       setModoInterior(false);
       enviarComando({ tipo: 'enfocar', zonaId: zona.id, nivel: zona.nivel, interior: false });
     },
@@ -257,7 +314,7 @@ export default function Recorrido3D() {
 
   // Avance automático del recorrido guiado cada 5.5 segundos.
   useEffect(() => {
-    if (!recorridoActivo || !escenaLista) return;
+    if (!enFoco || !recorridoActivo || !escenaLista) return;
     const id = setInterval(() => {
       setIndiceParada((actual) => {
         const siguiente = (actual + 1) % PARADAS_RECORRIDO_GUIADO.length;
@@ -273,16 +330,21 @@ export default function Recorrido3D() {
       });
     }, 5500);
     return () => clearInterval(id);
-  }, [recorridoActivo, escenaLista, enviarComando]);
+  }, [enFoco, recorridoActivo, escenaLista, enviarComando]);
 
   function alRecibirMensaje(evento: WebViewMessageEvent) {
     try {
-      const datos = JSON.parse(evento.nativeEvent.data) as { tipo?: string; zonaId?: string };
+      const datos = JSON.parse(evento.nativeEvent.data) as {
+        tipo?: string;
+        zonaId?: string;
+        moverCamara?: boolean;
+      };
       if (datos.tipo === 'listo') {
         setEscenaLista(true);
       } else if (datos.tipo === 'seleccionar' && datos.zonaId) {
         setRecorridoActivo(false);
-        setModoInterior(false);
+        if (datos.moverCamara !== false) setModoInterior(false);
+        setMostrarLugarSinZona(false);
         setZonaSeleccionadaId(datos.zonaId);
       }
     } catch {
@@ -291,8 +353,18 @@ export default function Recorrido3D() {
   }
 
   const paradaActual = PARADAS_RECORRIDO_GUIADO[indiceParada];
+  const zonaTarjeta = datosTarjeta?.zona;
+  const lugarReferencia = zonaTarjeta && !datosTarjeta?.lugar
+    ? resolverLugarDeReferencia(zonaTarjeta, lugaresPorZona, lugaresPublicados)
+    : null;
+  const idDestino = (datosTarjeta?.lugar ?? lugarReferencia)?.id;
   const mostrarFotoReal =
     !!datosTarjeta?.fotoPortadaUrl && datosTarjeta.fotoPortadaUrl !== fotoFallidaUrl;
+
+  function abrirLugar(pathname: '/(app)/lugar/[id]' | '/(app)/ar/[id]') {
+    if (!idDestino) return;
+    router.push({ pathname, params: { id: idDestino, origen: 'mapa', desde: 'recorrido-3d' } });
+  }
 
   return (
     <View style={s.pantalla}>
@@ -318,6 +390,10 @@ export default function Recorrido3D() {
           style={s.webview}
           javaScriptEnabled
           domStorageEnabled
+          scrollEnabled={false}
+          bounces={false}
+          overScrollMode="never"
+          nestedScrollEnabled={false}
           originWhitelist={['*']}
           onMessage={alRecibirMensaje}
         />
@@ -481,12 +557,14 @@ export default function Recorrido3D() {
                 {datosTarjeta.titulo}
               </Text>
               <Text style={s.ubicacionTexto} numberOfLines={1}>
-                {datosTarjeta.ubicacion} · {datosTarjeta.categoriaNombre}
+                {[datosTarjeta.ubicacion, datosTarjeta.categoriaNombre].filter(Boolean).join(' · ')}
               </Text>
               <View style={s.insignias}>
-                <View style={s.insigniaNivel}>
-                  <Text style={s.insigniaNivelTexto}>{datosTarjeta.zona.nivelTexto}</Text>
-                </View>
+                {zonaTarjeta && (
+                  <View style={s.insigniaNivel}>
+                    <Text style={s.insigniaNivelTexto}>{zonaTarjeta.nivelTexto}</Text>
+                  </View>
+                )}
                 <View
                   style={[
                     s.insigniaEstado,
@@ -506,7 +584,10 @@ export default function Recorrido3D() {
             </View>
 
             <Pressable
-              onPress={() => setZonaSeleccionadaId(null)}
+              onPress={() => {
+                setZonaSeleccionadaId(null);
+                setMostrarLugarSinZona(false);
+              }}
               hitSlop={10}
               accessibilityRole="button"
               accessibilityLabel="Cerrar tarjeta"
@@ -519,74 +600,59 @@ export default function Recorrido3D() {
             {datosTarjeta.descripcion}
           </Text>
 
-          <View style={s.tarjetaBotones}>
-            <Pressable
-              style={s.botonSecundario}
-              onPress={() => {
-                setNivelActivo(datosTarjeta.zona.nivel);
-                setModoInterior(true);
-                enviarComando({
-                  tipo: 'enfocar',
-                  zonaId: datosTarjeta.zona.id,
-                  nivel: datosTarjeta.zona.nivel,
-                  interior: true,
-                });
-              }}
-              accessibilityRole="button"
-            >
-              <MaterialCommunityIcons name="eye-outline" size={17} color={colores.primario} />
-              <Text style={s.botonSecundarioTexto}>Entrar</Text>
-            </Pressable>
+          {lugarReferencia && (
+            <Text style={s.notaSinRegistroTexto}>Ficha y AR de {lugarReferencia.nombre}</Text>
+          )}
+          {!idDestino && (
+            <Text style={s.notaSinRegistroTexto}>No hay un lugar publicado disponible para esta zona.</Text>
+          )}
 
-            {datosTarjeta.lugar ? (
-              <>
-                <Pressable
-                  style={s.botonSecundario}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/lugar/[id]',
-                      params: {
-                        id: datosTarjeta.lugar!.id,
-                        origen: 'mapa',
-                        desde: 'recorrido-3d',
-                      },
-                    })
-                  }
-                  accessibilityRole="button"
-                >
-                  <Text style={s.botonSecundarioTexto}>Ver ficha</Text>
-                </Pressable>
-                <Pressable
-                  style={s.botonPrimario}
-                  onPress={() =>
-                    router.push({
-                      pathname: '/ar/[id]',
-                      params: {
-                        id: datosTarjeta.lugar!.id,
-                        origen: 'mapa',
-                        desde: 'recorrido-3d',
-                      },
-                    })
-                  }
-                  accessibilityRole="button"
-                >
-                  <MaterialCommunityIcons name="augmented-reality" size={18} color="#FFFFFF" />
-                  <Text style={s.botonPrimarioTexto}>Ver en AR</Text>
-                </Pressable>
-              </>
-            ) : (
-              <View style={s.notaSinRegistro}>
-                <Text style={s.notaSinRegistroTexto}>
-                  Espacio del plano (aún sin registro individual en BD)
-                </Text>
-              </View>
+          <View style={s.tarjetaBotones}>
+            {zonaTarjeta && (
+              <Pressable
+                style={s.botonSecundario}
+                onPress={() => {
+                  setNivelActivo(zonaTarjeta.nivel);
+                  setModoInterior(true);
+                  enviarComando({
+                    tipo: 'enfocar',
+                    zonaId: zonaTarjeta.id,
+                    nivel: zonaTarjeta.nivel,
+                    interior: true,
+                  });
+                }}
+                accessibilityRole="button"
+              >
+                <MaterialCommunityIcons name="eye-outline" size={17} color={colores.primario} />
+                <Text style={s.botonSecundarioTexto}>Entrar</Text>
+              </Pressable>
             )}
+
+            <Pressable
+              style={[s.botonSecundario, !idDestino && s.botonDeshabilitado]}
+              onPress={() => abrirLugar('/(app)/lugar/[id]')}
+              disabled={!idDestino}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !idDestino }}
+            >
+              <Text style={s.botonSecundarioTexto}>Ver ficha</Text>
+            </Pressable>
+            <Pressable
+              style={[s.botonPrimario, !idDestino && s.botonDeshabilitado]}
+              onPress={() => abrirLugar('/(app)/ar/[id]')}
+              disabled={!idDestino}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !idDestino }}
+            >
+              <MaterialCommunityIcons name="augmented-reality" size={18} color="#FFFFFF" />
+              <Text style={s.botonPrimarioTexto}>Ver en AR</Text>
+            </Pressable>
           </View>
         </View>
       ) : (
         <View style={[s.ayudaInferior, { bottom: Math.max(insets.bottom, espacio.m) }]} pointerEvents="none">
           <Text style={s.ayudaTexto}>
-            Toca cualquier espacio o etiqueta · 1 dedo gira · 2 dedos acercan
+            1 dedo gira · 2 dedos acercan y desplazan · Doble toque centra
           </Text>
         </View>
       )}
@@ -782,7 +848,7 @@ const s = StyleSheet.create({
     paddingVertical: 10,
   },
   botonPrimarioTexto: { color: colores.primarioTexto, fontWeight: '700', fontSize: 13 },
-  notaSinRegistro: { flex: 1 },
+  botonDeshabilitado: { opacity: 0.5 },
   notaSinRegistroTexto: { color: colores.textoSuave, fontSize: 12, fontStyle: 'italic' },
 
   ayudaInferior: {

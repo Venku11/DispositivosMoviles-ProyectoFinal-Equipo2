@@ -649,6 +649,66 @@ export function vincularZonaConLugar(zona: ZonaMaqueta, lugares: Lugar[]): Lugar
   return null;
 }
 
+export function resolverZonaDeLugar(
+  lugar: Pick<Lugar, 'nombre' | 'piso'>,
+): ZonaMaqueta | null {
+  const nombre = normalizarTextoZona(lugar.nombre);
+  const nivel = resolverNivelDeLugar(lugar.piso);
+  const coincidencias = ZONAS_MAQUETA.filter((zona) =>
+    [zona.nombre, ...zona.aliases].some((alias) => normalizarTextoZona(alias) === nombre),
+  );
+  return coincidencias.find((zona) => zona.nivel === nivel)
+    ?? coincidencias.find((zona) => normalizarTextoZona(zona.nombre) === nombre)
+    ?? coincidencias[0]
+    ?? null;
+}
+
+export function resolverNivelDeLugar(piso: Lugar['piso']): VistaNivel {
+  const texto = normalizarTextoZona(piso ?? '');
+  if (/^(pb|planta baja|nivel -1|-1)$/.test(texto)) return 'pb';
+  if (/^(p1|(piso |nivel )?1|primer piso)$/.test(texto)) return 'p1';
+  if (/^(p2|(piso |nivel )?2|segundo piso)$/.test(texto)) return 'p2';
+  return 'completo';
+}
+
+const REFERENCIAS_POR_ZONA: Readonly<Record<string, readonly string[]>> = {
+  'pb-caseta-vigilancia': ['pb-estacionamiento'],
+  'p1-caseta-vigilancia': ['p1-entrada-principal', 'p1-lobby'],
+  'p1-enfermeria': ['p1-lobby'],
+  'p1-oficinas-biotec': ['p1-lab-biotec-1', 'p1-lab-biotec-2', 'p1-lobby'],
+  'p1-banos-afuera': ['p1-aulas', 'p1-patio-maniobras'],
+  'p1-entrada-patio-maniobras': ['p1-patio-maniobras', 'p1-aulas'],
+  'p2-sala-maestros': ['p2-oficinas', 'p2-direccion'],
+  'p2-psicologia': ['p2-servicios-escolares', 'p2-oficinas'],
+};
+
+const REFERENCIAS_POR_NIVEL: Record<NivelCampus, readonly string[]> = {
+  pb: ['pb-estacionamiento', 'pb-areas-verdes'],
+  p1: ['p1-lobby', 'p1-aulas', 'p1-entrada-principal'],
+  p2: ['p2-oficinas', 'p2-direccion', 'p2-servicios-escolares'],
+};
+
+export function resolverLugarDeReferencia(
+  zona: ZonaMaqueta,
+  lugaresPorZona: ReadonlyMap<string, Lugar | null>,
+  lugaresPublicados: readonly Lugar[],
+): Lugar | null {
+  const referencias = [
+    ...(REFERENCIAS_POR_ZONA[zona.id] ?? []),
+    ...REFERENCIAS_POR_NIVEL[zona.nivel],
+    ...ZONAS_MAQUETA.filter((espacio) => espacio.nivel === zona.nivel).map((espacio) => espacio.id),
+  ];
+  for (const id of referencias) {
+    const lugar = lugaresPorZona.get(id);
+    if (id !== zona.id && lugar?.publicado) return lugar;
+  }
+  return lugaresPublicados.find((lugar) => resolverNivelDeLugar(lugar.piso) === zona.nivel)
+    ?? lugaresPorZona.get('p1-entrada-principal')
+    ?? lugaresPorZona.get('p1-lobby')
+    ?? lugaresPublicados[0]
+    ?? null;
+}
+
 /**
  * Combina la zona del modelo 3D con los datos reales de Supabase (`api.lugares.listar()`
  * y opcionalmente `api.lugares.obtener(id)`) para poblar la tarjeta inferior.
@@ -657,22 +717,21 @@ export function resolverDatosTarjetaZona(
   zona: ZonaMaqueta,
   lugares: Lugar[],
   detalleLugar?: LugarDetalle | null,
+  lugarSeleccionado?: Lugar,
 ): DatosTarjetaZona {
-  const lugar = vincularZonaConLugar(zona, lugares);
+  const lugar = lugarSeleccionado ?? vincularZonaConLugar(zona, lugares);
   const detalleCoincide = detalleLugar && lugar && detalleLugar.id === lugar.id ? detalleLugar : null;
 
-  const titulo = detalleCoincide?.nombre ?? lugar?.nombre ?? zona.nombre;
-  const edificio = detalleCoincide?.edificio ?? lugar?.edificio;
-  const piso = detalleCoincide?.piso ?? lugar?.piso;
+  const titulo = lugar?.nombre ?? zona.nombre;
+  const edificio = lugar?.edificio;
+  const piso = lugar?.piso;
   const ubicacion = [edificio, piso].filter(Boolean).join(' · ') || zona.nivelTexto;
 
   const descripcion =
-    detalleCoincide?.descripcion?.trim() ||
     lugar?.descripcion?.trim() ||
     zona.descripcionReferencia;
 
   const fotoPortadaUrl =
-    detalleCoincide?.foto_portada_url ??
     lugar?.foto_portada_url ??
     detalleCoincide?.fotos[0]?.url ??
     null;

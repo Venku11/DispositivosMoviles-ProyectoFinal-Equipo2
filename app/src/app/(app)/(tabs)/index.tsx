@@ -122,7 +122,7 @@ export default function Catalogo() {
   }
 
   function abrirLugar(id: string) {
-    router.push({ pathname: '/lugar/[id]', params: { id, origen: 'catalogo' } });
+    router.push({ pathname: '/(app)/lugar/[id]', params: { id, origen: 'catalogo', desde: 'catalogo' } });
   }
 
   const hayFiltros = busqueda.trim() !== '' || categoriaId !== null;
@@ -209,6 +209,10 @@ export default function Catalogo() {
               lugar={item}
               esFavorito={favoritos.has(item.id)}
               onAbrir={() => abrirLugar(item.id)}
+              onAbrirAR={() => router.push({
+                pathname: '/(app)/ar/[id]',
+                params: { id: item.id, origen: 'catalogo', desde: 'catalogo' },
+              })}
               onAlternarFavorito={() => void alternarFavorito(item.id)}
             />
           )}
@@ -259,11 +263,13 @@ function TarjetaLugar({
   lugar,
   esFavorito,
   onAbrir,
+  onAbrirAR,
   onAlternarFavorito,
 }: {
   lugar: Lugar;
   esFavorito: boolean;
   onAbrir: () => void;
+  onAbrirAR: () => void;
   onAlternarFavorito: () => void;
 }) {
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
@@ -295,6 +301,11 @@ function TarjetaLugar({
           {!lugar.publicado && <Text style={s.borrador}>Borrador</Text>}
         </View>
       </Pressable>
+
+      <View style={s.accionesLugar}>
+        <Boton titulo="Ver ficha" variante="texto" onPress={onAbrir} />
+        <Boton titulo="Ver en AR" variante="texto" onPress={onAbrirAR} />
+      </View>
 
       <Pressable
         style={s.corazon}
@@ -423,6 +434,8 @@ const s = StyleSheet.create({
     padding: espacio.m,
     gap: espacio.xs,
   },
+
+  accionesLugar: { flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: espacio.s },
 
   nombre: {
     fontSize: 17,
