@@ -2,7 +2,7 @@
 // cristal (lo que flota). El contenedor con sombra no recorta; con `onPress` usa
 // `Presionable` (escala nativa) y el Pressable interior recorta con el mismo radio.
 import type { ReactNode } from 'react';
-import { View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { Platform, View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 
 import { Presionable } from '../animaciones/Presionable';
 import { colores } from '../tokens/colores';
@@ -76,7 +76,9 @@ export function Tarjeta({
     return (
       <Presionable
         onPress={onPress}
-        accessibilityRole="button"
+        // En la web "button" se dibuja como <button>, y una tarjeta con botones dentro (el
+        // corazón de favoritos) quedaría con <button> anidados, que el navegador no permite.
+        accessibilityRole={Platform.OS === 'web' ? undefined : 'button'}
         accessibilityLabel={accessibilityLabel}
         accessibilityHint={accessibilityHint}
         testID={testID}

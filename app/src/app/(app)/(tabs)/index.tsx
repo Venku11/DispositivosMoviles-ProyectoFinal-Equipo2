@@ -1,4 +1,3 @@
-
 // Catálogo de lugares: búsqueda, filtro por categoría, favoritos y actualización en tiempo real.
 import type { Categoria, Lugar } from '@guia/compartido';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -15,8 +14,8 @@ import {
 import { MensajeError } from '@/componentes/Formulario';
 import { Aparecer } from '@/ui/animaciones';
 import {
-  Boton,
   BotonCorazon,
+  BotonIcono,
   CampoBusqueda,
   Chip,
   EsqueletoTarjeta,
@@ -299,32 +298,35 @@ function TarjetaLugar({
       </View>
 
       <View style={s.tarjetaCuerpo}>
-        <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
-          {lugar.nombre}
-        </Text>
-        {categoria ? (
-          <View style={s.lineaCategoria}>
-            <Teselado tamano={14} color={categoria.color} />
-            <Text style={[tipografia.cuerpoChico, s.detalle, s.categoriaTexto]} numberOfLines={1}>
-              {categoria.nombre}
-            </Text>
-          </View>
-        ) : null}
-        {ubicacion !== '' && (
-          <Text style={[tipografia.cuerpoChico, s.detalle]} numberOfLines={1}>
-            {ubicacion}
+        <View style={s.tarjetaTextos}>
+          <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
+            {lugar.nombre}
           </Text>
-        )}
-        {!lugar.publicado && <Insignia variante="borrador" texto="Borrador" />}
-        {/* Botón propio dentro de la tarjeta: abre el visor AR sin pasar por la ficha. */}
-        <Boton
-          titulo="Ver en AR"
-          variante="ar"
-          compacto
-          onPress={onAbrirAR}
-          accessibilityLabel={`Ver ${lugar.nombre} en realidad aumentada`}
-          style={s.botonAR}
-        />
+          {categoria ? (
+            <View style={s.lineaCategoria}>
+              <Teselado tamano={14} color={categoria.color} />
+              <Text style={[tipografia.cuerpoChico, s.detalle, s.categoriaTexto]} numberOfLines={1}>
+                {categoria.nombre}
+              </Text>
+            </View>
+          ) : null}
+          {ubicacion !== '' && (
+            <Text style={[tipografia.cuerpoChico, s.detalle]} numberOfLines={1}>
+              {ubicacion}
+            </Text>
+          )}
+          {!lugar.publicado && <Insignia variante="borrador" texto="Borrador" />}
+        </View>
+        {/* Solo los lugares con modelo 3D: botón de ícono a la derecha del texto (no ocupa una
+            fila propia). Abre el visor AR sin pasar por la ficha. */}
+        {lugar.modelo_url ? (
+          <BotonIcono
+            icono="cube-scan"
+            etiqueta={`Ver ${lugar.nombre} en realidad aumentada`}
+            variante="clay"
+            onPress={onAbrirAR}
+          />
+        ) : null}
       </View>
     </Tarjeta>
   );
@@ -389,10 +391,17 @@ const s = StyleSheet.create({
   },
 
   tarjetaCuerpo: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
     gap: espacio.s,
     paddingHorizontal: espacio.m,
     paddingTop: espacio.sm,
     paddingBottom: espacio.sm,
+  },
+
+  tarjetaTextos: {
+    flex: 1,
+    gap: espacio.s,
   },
 
   nombre: {
@@ -407,10 +416,6 @@ const s = StyleSheet.create({
 
   categoriaTexto: {
     flexShrink: 1,
-  },
-
-  botonAR: {
-    alignSelf: 'flex-start',
   },
 
   detalle: {

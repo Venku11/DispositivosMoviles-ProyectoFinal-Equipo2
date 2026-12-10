@@ -16,6 +16,7 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { VistaPreviaModelo } from '@/componentes/VistaPreviaModelo';
 import { useSesion } from '@/contexto/Sesion';
 import {
   BarraAcciones,
@@ -243,6 +244,9 @@ export default function DetalleLugar() {
         <>
           <ScrollView
             contentContainerStyle={{
+              // flexGrow: si el contenido es corto, la hoja llega hasta la barra de acciones
+              // y el mapa queda justo encima de ella.
+              flexGrow: 1,
               paddingBottom: espacioDock + ALTURA_BARRA_ACCIONES + espacio.m,
             }}
           >
@@ -350,13 +354,29 @@ export default function DetalleLugar() {
                     />
                   </Tarjeta>
                 )}
+
+                {/* Dos rellenos iguales (antes y después) dejan la vista previa centrada en el espacio sobrante. */}
+                <View style={s.relleno} />
+
+                {lugar.modelo_url ? (
+                  <VistaPreviaModelo
+                    modeloUrl={lugar.modelo_url}
+                    escala={lugar.modelo_escala}
+                    nombre={lugar.nombre}
+                    activa={enFoco}
+                  />
+                ) : null}
+
+                <View style={s.relleno} />
               </View>
             </View>
           </ScrollView>
 
-          {/* Acciones fijas: AR (o su respaldo 3D en ar/[id]), recorrido 3D del campus y mapa. */}
+          {/* Acciones fijas: AR (solo si el lugar tiene modelo 3D), recorrido 3D del campus y mapa. */}
           <BarraAcciones>
-            <Boton variante="ar" titulo="Ver en AR" onPress={abrirAR} style={s.botonFlexible} />
+            {lugar.modelo_url ? (
+              <Boton variante="ar" titulo="Ver en AR" onPress={abrirAR} style={s.botonFlexible} />
+            ) : null}
             <Boton variante="secundario" titulo="Ver 3D" icono="cube-outline" onPress={abrir3D} style={s.botonFlexible} />
             <BotonIcono
               icono="map-marker-outline"
@@ -437,13 +457,16 @@ const s = StyleSheet.create({
     borderTopRightRadius: radios.xl,
     paddingTop: espacio.l,
     paddingHorizontal: MARGEN_PANTALLA,
+    flexGrow: 1,
   },
   cuerpo: {
     width: '100%',
     maxWidth: ANCHO_MAX_CONTENIDO,
     alignSelf: 'center',
     gap: espacio.m,
+    flexGrow: 1,
   },
+  relleno: { flexGrow: 1 },
   encabezado: { gap: espacio.s },
   nombre: { color: colores.texto },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
