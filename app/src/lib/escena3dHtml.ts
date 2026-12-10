@@ -2,6 +2,9 @@
 // 1) Recorrido 3D interactivo del campus UPIIT con Three.js (recorrido-3d.tsx).
 // 2) Visor AR con <model-viewer> + Plan B 3D interactivo en Three.js (ar/[id].tsx).
 
+import { ANEXOS_VOXELES, type AcabadoZona, type BloqueAulas, type LadoAcceso } from './maquetaCampus';
+import { CODIGO_MAQUETA_VOXELES } from './maquetaVoxelesHtml';
+
 export type ZonaParaEscena = {
   id: string;
   nombre: string;
@@ -9,6 +12,10 @@ export type ZonaParaEscena = {
   nivel: 'pb' | 'p1' | 'p2';
   esPrincipal: boolean;
   vinculadaBD: boolean;
+  acabado?: AcabadoZona;
+  bloquesAulas?: BloqueAulas[];
+  ladoAcceso?: LadoAcceso;
+  cuartosOficina?: number;
   geometria: {
     x: number;
     y: number;
@@ -45,6 +52,7 @@ export function generarHtmlRecorrido3D(
   zonas: ZonaParaEscena[],
   colorPrimario: string,
   enfoque?: { nivel: 'completo' | ZonaParaEscena['nivel']; zonaId?: string },
+  estilo?: 'voxeles',
 ): string {
   const zonasJson = JSON.stringify(zonas).replace(/</g, '\\u003c');
   const enfoqueJson = JSON.stringify(enfoque ?? null).replace(/</g, '\\u003c');
@@ -173,6 +181,7 @@ export function generarHtmlRecorrido3D(
         var THREE = window.THREE;
         var ZONAS = ${zonasJson};
         var PRIMARIO = '${primario}';
+        ${estilo === 'voxeles' ? CODIGO_MAQUETA_VOXELES : ''}
 
         var estadoEl = document.getElementById('estado-carga');
         var lienzo = document.getElementById('lienzo');
@@ -242,6 +251,21 @@ export function generarHtmlRecorrido3D(
         scene.add(gruposNivel.p1);
         scene.add(gruposNivel.p2);
 
+        var interactivos = [];
+        var voxeles = typeof crearMaquetaVoxeles === 'function'
+          ? crearMaquetaVoxeles(THREE, scene, gruposNivel, interactivos)
+          : null;
+        if (voxeles) {
+          renderer.outputEncoding = THREE.sRGBEncoding;
+          renderer.shadowMap.autoUpdate = false;
+          scene.background.set('#DCE5E3');
+          scene.fog = new THREE.Fog('#DCE5E3', 75, 145);
+          sueloBase.position.y = -4.15;
+          sueloBase.material.color.set('#DCE5E3');
+          grilla.visible = false;
+          voxeles.plataforma();
+        }
+
         // Materiales estructurales reutilizables
         var matLosa = new THREE.MeshStandardMaterial({ color: '#F5F2F3', roughness: 0.85 });
         var matLosaP2 = new THREE.MeshStandardMaterial({ color: '#FBF9FA', roughness: 0.82 });
@@ -293,9 +317,11 @@ export function generarHtmlRecorrido3D(
         // ===================================================================
         caja(gruposNivel.pb, 0, -3.12, 2.5, 25.0, 0.24, 22.0, matLosaPB, true);
         // Muros perimetrales bajos (esquemáticos)
-        caja(gruposNivel.pb, 0, -2.0, -8.4, 25.0, 2.1, 0.24, matColumna);
-        caja(gruposNivel.pb, -12.4, -2.0, 2.5, 0.24, 2.1, 22.0, matColumna);
-        caja(gruposNivel.pb, 12.4, -2.0, 2.5, 0.24, 2.1, 22.0, matColumna);
+        var altoPerimetroPB = voxeles ? 0.48 : 2.1;
+        var ejePerimetroPB = voxeles ? -3 + altoPerimetroPB / 2 : -2;
+        caja(gruposNivel.pb, 0, ejePerimetroPB, -8.4, 25.0, altoPerimetroPB, 0.24, matColumna);
+        caja(gruposNivel.pb, -12.4, ejePerimetroPB, 2.5, 0.24, altoPerimetroPB, 22.0, matColumna);
+        caja(gruposNivel.pb, 12.4, ejePerimetroPB, 2.5, 0.24, altoPerimetroPB, 22.0, matColumna);
         // Columnas estructurales
         [-9, -3, 3, 9].forEach(function (cx) {
           [-4, 2, 8].forEach(function (cz) {
@@ -305,7 +331,7 @@ export function generarHtmlRecorrido3D(
         // Líneas de cajones de estacionamiento + autos estilizados
         var matLinea = new THREE.MeshBasicMaterial({ color: '#DDE2E8' });
         var matAuto = new THREE.MeshStandardMaterial({ color: '#B0BEC5', roughness: 0.45, metalness: 0.25 });
-        for (var i = 0; i < 8; i++) {
+        for (var i = 0; !voxeles && i < 8; i++) {
           var sx = -10.5 + i * 2.1;
           caja(gruposNivel.pb, sx, -2.97, 3.0, 0.1, 0.04, 3.4, matLinea, false);
           caja(gruposNivel.pb, sx, -2.97, 10.2, 0.1, 0.04, 3.4, matLinea, false);
@@ -316,39 +342,114 @@ export function generarHtmlRecorrido3D(
             caja(gruposNivel.pb, sx + 1.0, -2.45, 10.2, 1.4, 0.75, 2.6, matAuto);
           }
         }
-        // Rampa vehicular descendente desde la calle (SE) hacia Planta Baja
-        var rampaGeo = new THREE.BoxGeometry(11.5, 0.25, 3.4);
-        var rampaMesh = new THREE.Mesh(rampaGeo, new THREE.MeshStandardMaterial({ color: '#7D8590', roughness: 0.85 }));
-        rampaMesh.position.set(17.5, -1.5, 16.5);
-        rampaMesh.rotation.z = -0.26;
-        rampaMesh.rotation.y = -0.22;
-        rampaMesh.castShadow = true;
-        rampaMesh.receiveShadow = true;
-        gruposNivel.pb.add(rampaMesh);
-        // Escaleras de Caseta PB ↔ Piso 1
-        crearEscalera(gruposNivel.pb, 11.4, -2.9, 9.6, 11.4, -0.1, 13.0, 1.6, 12);
+        if (voxeles) {
+          // Prolongación local de la losa bajo la caseta, sin extenderla bajo las aulas o el patio.
+          caja(gruposNivel.pb, 10.6, -3.12, 16.3, 7.6, 0.24, 7.95, matLosaPB);
+          // Calle al sureste a cota 0. La calzada gira alrededor de las casetas y baja hacia los cajones.
+          var matCalle = new THREE.MeshStandardMaterial({ color: '#889A9E', roughness: 0.92 });
+          caja(gruposNivel.pb, 28.75, -1.65, 25.5, 3.52, 3.3, 4.25, matCalle);
+          voxeles.rampa('pb', [
+            [27, 0, 25.5], [22.5, -0.72, 25.05], [17.5, -1.47, 24.2],
+            [12.4, -2.18, 22.65], [8.15, -2.72, 21.8],
+            [5.55, -2.97, 19.1], [5.3, -2.97, 11.25],
+          ], 3.45, true);
+          // Dos tramos con retorno al este de las casetas, según Planta Baja.
+          var caseta = ZONAS.find(function (zona) { return zona.id === 'p1-caseta-vigilancia'; }).geometria;
+          voxeles.escalera('pb', 'p1', 12.48, -3, caseta.z - 1.2, 16.25, -1.5, caseta.z - 1.2, 1.34, 8, true);
+          voxeles.descanso('pb', 'p1', 16.74, -1.5, caseta.z - 0.32, 1.12, 3.1);
+          voxeles.escalera('pb', 'p1', 16.25, -1.5, caseta.z + 0.56, 12.48, 0, caseta.z + 0.56, 1.34, 8, true);
+        } else {
+          var rampaGeo = new THREE.BoxGeometry(11.5, 0.25, 3.4);
+          var rampaMesh = new THREE.Mesh(rampaGeo, new THREE.MeshStandardMaterial({ color: '#7D8590', roughness: 0.85 }));
+          rampaMesh.position.set(17.5, -1.5, 16.5);
+          rampaMesh.rotation.z = -0.26;
+          rampaMesh.rotation.y = -0.22;
+          rampaMesh.castShadow = true;
+          rampaMesh.receiveShadow = true;
+          gruposNivel.pb.add(rampaMesh);
+          crearEscalera(gruposNivel.pb, 11.4, -2.9, 9.6, 11.4, -0.1, 13.0, 1.6, 12);
+        }
 
         // ===================================================================
         // ESTRUCTURA PISO 1 (y = 0.0 m, planta principal + explanada + ala norte)
         // ===================================================================
-        // Losa central con hueco en Auditorio (lado sureste del bloque central)
-        caja(gruposNivel.p1, -4.6, -0.12, 1.5, 15.8, 0.24, 20.0, matLosa);
-        caja(gruposNivel.p1, 7.9, -0.12, -2.0, 9.2, 0.24, 13.0, matLosa);
-        caja(gruposNivel.p1, 11.4, -0.12, 8.0, 2.2, 0.24, 7.0, matLosa);
-        // Explanada sur (+0.0 m)
-        caja(gruposNivel.p1, 4.5, -0.18, 16.0, 35.0, 0.24, 9.6, matPasillo);
-        // Rampa norte bajando suavemente al Patio de Maniobras (-0.65 m)
-        var rampaNorte = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 3.0), matPasillo);
-        rampaNorte.position.set(-10.2, -0.35, -9.4);
-        rampaNorte.rotation.x = 0.22;
-        gruposNivel.p1.add(rampaNorte);
-        // Escaleras internas del Piso 1 al Piso 2:
-        // 1) Domo ↔ Piso 2
-        crearEscalera(gruposNivel.p1, -8.2, 0.1, 5.8, -4.2, 3.7, 5.8, 1.5, 14);
-        // 2) Escaleras norte (Patio de maniobras ↔ Piso 2)
-        crearEscalera(gruposNivel.p1, 5.8, -0.5, -10.8, 5.8, 3.7, -8.4, 1.8, 14);
-        // 3) Escaleras sureste (Auditorio/Lobby ↔ Piso 2)
-        crearEscalera(gruposNivel.p1, 11.2, 0.1, 8.0, 11.2, 3.7, 11.8, 1.8, 14);
+        if (voxeles) {
+          // Losas separadas para que el Lobby quede por encima del Domo y los laboratorios.
+          caja(gruposNivel.p1, 0, -0.57, -0.78, 25.0, 0.24, 15.36, matLosa);
+          caja(gruposNivel.p1, -1.86, -0.09, -5.7, 16.24, 0.24, 6.36, matLosa);
+          caja(gruposNivel.p1, 9.35, -0.09, -5.17, 6.3, 0.24, 6.54, matLosa);
+          caja(gruposNivel.p1, -3.0, -0.09, 9.56, 19, 0.24, 3.62, matPasillo);
+          // La explanada queda ligeramente por debajo del Lobby. El ala de vigilancia
+          // queda al ras del desembarco de la escalera y deja visible la calzada al sur.
+          caja(gruposNivel.p1, -3.15, -0.42, 16.0, 19.7, 0.24, 9.6, matPasillo);
+          caja(gruposNivel.p1, 7.62, -0.12, 15.92, 1.84, 0.24, 9.44, matPasillo);
+          caja(gruposNivel.p1, 10.53, -0.12, 17.10, 3.98, 0.24, 7.08, matPasillo);
+          // Galería exterior que da acceso al descanso intermedio en Piso 1.
+          caja(gruposNivel.p1, 12.89, -0.07, 12.29, 0.94, 0.24, 3.94, matPasillo);
+          voxeles.rampa('p1', [
+            [-7.85, -0.26, 15.97], [-7.85, -0.26, 15.42],
+            [-2.75, -0.16, 15.42], [-2.75, -0.16, 13.92],
+            [-7.85, -0.06, 13.92], [-7.85, -0.06, 12.42],
+            [-5.2, 0.05, 12.42], [-5.2, 0.05, 11.23],
+          ], 1.01, false);
+          voxeles.escalera('p1', 'p1', -1.26, -0.27, 13.22, -1.26, 0.05, 12.25, 1.11, 3, false);
+          voxeles.rampa('p1', [
+            [-1.26, 0.055, 12.25], [-1.26, 0.055, 11.79], [-5.2, 0.055, 11.79],
+          ], 0.86, false);
+
+          // Los dos pasillos y el patio de Aulas son exteriores y desembocan hacia el Domo.
+          caja(gruposNivel.p1, -16.35, -0.56, -16.65, 15.35, 0.17, 1.4, matPasillo);
+          caja(gruposNivel.p1, -18.4, -0.58, -12.0, 10.65, 0.16, 1.6, matPasillo);
+          caja(gruposNivel.p1, -11.89, -0.58, -11.52, 2.44, 0.16, 10.12, matPasillo);
+          caja(gruposNivel.p1, -15.52, -0.58, -7.29, 7.42, 0.16, 1.5, matPasillo);
+          caja(gruposNivel.p1, -21.22, -0.63, -6.7, 4.92, 0.24, 2.74, matPasillo);
+          voxeles.rampa('p1', [[-11.45, -0.50, -7.30], [-11.45, -0.43, 3.65]], 1.65, false);
+          voxeles.rampa('p1', [[-8.4, 0, -8.08], [-8.4, -0.375, -10.92]], 1.9, false);
+
+          // Rampa accesible al oeste y dos bajadas de tres escalones en la línea del Lobby.
+          voxeles.rampa('p1', [
+            [-11.87, 0.05, 7.8], [-11.87, -0.43, 4.35], [-11.87, -0.43, 3.65], [-9.5, -0.43, 3.65],
+          ], 0.93, false);
+          voxeles.escalera('p1', 'p1', -10.66, -0.43, 6.25, -10.66, 0.05, 7.76, 1.04, 3);
+          voxeles.escalera('p1', 'p1', 5.47, -0.43, 6.25, 5.47, 0.05, 7.76, 1.23, 3);
+          voxeles.barandal(-9.96, -1.69, -1.64, -1.69, 'p1', -0.43);
+          voxeles.barandal(-9.96, 5.66, -1.64, 5.66, 'p1', -0.43);
+          voxeles.barandal(-1.64, -1.69, -1.64, 5.66, 'p1', -0.43);
+          voxeles.barandal(-9.96, -1.69, -9.96, 2.83, 'p1', -0.43);
+          voxeles.barandal(-9.96, 4.47, -9.96, 5.66, 'p1', -0.43);
+          // Domo: retorno intermedio y salida por el lado oeste del barandal.
+          voxeles.escalera('p1', 'p2', -9.05, -0.43, 3.65, -5.05, 1.69, 3.65, 1.44, 10, true);
+          voxeles.descanso('p1', 'p2', -4.45, 1.69, 4.55, 1.23, 3.18);
+          voxeles.escalera('p1', 'p2', -5.05, 1.69, 5.45, -9.76, 3.8, 5.45, 1.48, 10, true);
+          // Patio: sube hacia el este y gira al sur en el descanso del Piso 2.
+          voxeles.escalera('p1', 'p2', 0.75, -0.375, -10.15, 5.6, 3.8, -10.15, 1.52, 20, true);
+          voxeles.descanso('p1', 'p2', 6.43, 3.8, -9.67, 1.72, 2.5);
+          // Núcleo sureste. Parte de la entrada semihundida, alcanza el Lobby
+          // por el descanso este y sigue una vuelta cuadrada hasta el Piso 2.
+          voxeles.descanso('p1', 'p1', 9.06, -0.8, 10.89, 1.15, 1.17);
+          voxeles.escalera('p1', 'p1', 9.61, -0.8, 10.89, 11.33, 0.05, 10.89, 1.08, 5, true);
+          voxeles.descanso('p1', 'p2', 11.88, 0.05, 10.89, 1.18, 1.18);
+          voxeles.escalera('p1', 'p2', 11.88, 0.05, 11.45, 11.88, 0.75, 12.37, 1.08, 4, true);
+          voxeles.descanso('p1', 'p2', 11.88, 0.75, 12.92, 1.17, 1.17);
+          voxeles.escalera('p1', 'p2', 11.33, 0.75, 12.92, 9.61, 1.85, 12.92, 1.08, 6, true);
+          voxeles.descanso('p1', 'p2', 9.06, 1.85, 12.92, 1.17, 1.17);
+          voxeles.escalera('p1', 'p2', 9.06, 1.85, 12.37, 9.06, 2.55, 11.45, 1.08, 4, true);
+          voxeles.descanso('p1', 'p2', 9.06, 2.55, 10.89, 1.17, 1.17);
+          voxeles.escalera('p1', 'p2', 9.61, 2.55, 10.89, 11.33, 3.8, 10.89, 1.08, 7, true);
+          voxeles.descanso('p1', 'p2', 11.88, 3.8, 10.89, 1.17, 1.17);
+        } else {
+          caja(gruposNivel.p1, -4.6, -0.12, 1.5, 15.8, 0.24, 20.0, matLosa);
+          caja(gruposNivel.p1, 7.9, -0.12, -2.0, 9.2, 0.24, 13.0, matLosa);
+          caja(gruposNivel.p1, 11.4, -0.12, 8.0, 2.2, 0.24, 7.0, matLosa);
+          caja(gruposNivel.p1, 4.5, -0.18, 16.0, 35.0, 0.24, 9.6, matPasillo);
+          var rampaNorte = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 3.0), matPasillo);
+          rampaNorte.position.set(-10.2, -0.35, -9.4);
+          rampaNorte.rotation.x = 0.22;
+          gruposNivel.p1.add(rampaNorte);
+          crearEscalera(gruposNivel.p1, -8.2, 0.1, 5.8, -4.2, 3.7, 5.8, 1.5, 14);
+          crearEscalera(gruposNivel.p1, 5.8, -0.5, -10.8, 5.8, 3.7, -8.4, 1.8, 14);
+          crearEscalera(gruposNivel.p1, 11.2, 0.1, 8.0, 11.2, 3.7, 11.8, 1.8, 14);
+        }
 
         // ===================================================================
         // ESTRUCTURA PISO 2 (y = +3.8 m, exactamente sobre bloque central 25 x 22 m)
@@ -358,27 +459,53 @@ export function generarHtmlRecorrido3D(
         caja(gruposNivel.p2, 0.0, 3.68, -4.0, 25.0, 0.24, 9.0, matLosaP2); // Franja norte
         caja(gruposNivel.p2, 5.5, 3.68, 4.5, 14.0, 0.24, 8.0, matLosaP2);  // Ala centro-este
         caja(gruposNivel.p2, -11.1, 3.68, 4.5, 2.8, 0.24, 8.0, matLosaP2); // Pasillo oeste del vacío
-        caja(gruposNivel.p2, 0.0, 3.68, 11.0, 25.0, 0.24, 5.2, matLosaP2); // Franja sur (Dirección / Rec. Mat.)
         // Barandal alrededor del vacío sobre el Domo
-        caja(gruposNivel.p2, -5.5, 4.35, 0.65, 8.2, 1.0, 0.12, matBarandal, false);
-        caja(gruposNivel.p2, -5.5, 4.35, 8.35, 8.2, 1.0, 0.12, matBarandal, false);
-        caja(gruposNivel.p2, -9.55, 4.35, 4.5, 0.12, 1.0, 7.8, matBarandal, false);
-        caja(gruposNivel.p2, -1.45, 4.35, 4.5, 0.12, 1.0, 7.8, matBarandal, false);
-        // 3 ventanillas de Servicios Escolares hacia el pasillo
-        var matVentanilla = new THREE.MeshStandardMaterial({ color: '#FFFFFF', emissive: '#D8B2C2', emissiveIntensity: 0.35 });
-        [2.4, 4.4, 6.4].forEach(function (vz) {
-          caja(gruposNivel.p2, 4.75, 5.2, vz, 0.16, 0.9, 1.1, matVentanilla, false);
-        });
+        if (voxeles) {
+          caja(gruposNivel.p2, 0, 3.68, 9.37, 25.0, 0.24, 1.94, matLosaP2);
+          caja(gruposNivel.p2, -1.99, 3.68, 11.97, 21.02, 0.24, 3.26, matLosaP2);
+          var salaMaestros = ZONAS.find(function (zona) { return zona.id === 'p2-sala-maestros'; }).geometria;
+          voxeles.cupulaDomo(salaMaestros.y - salaMaestros.h / 2 + 2.28);
+          voxeles.barandal(-9.55, 0.65, -1.45, 0.65);
+          voxeles.barandal(-9.55, 8.35, -1.45, 8.35);
+          voxeles.barandal(-9.55, 0.65, -9.55, 4.63);
+          voxeles.barandal(-9.55, 6.27, -9.55, 8.35);
+          voxeles.barandal(-1.45, 0.65, -1.45, 8.35);
+          voxeles.barandal(8.52, 10.36, 8.52, 13.58);
+          voxeles.barandal(8.52, 10.36, 11.23, 10.36);
+        } else {
+          caja(gruposNivel.p2, 0.0, 3.68, 11.0, 25.0, 0.24, 5.2, matLosaP2);
+          caja(gruposNivel.p2, -5.5, 4.35, 0.65, 8.2, 1.0, 0.12, matBarandal, false);
+          caja(gruposNivel.p2, -5.5, 4.35, 8.35, 8.2, 1.0, 0.12, matBarandal, false);
+          caja(gruposNivel.p2, -9.55, 4.35, 4.5, 0.12, 1.0, 7.8, matBarandal, false);
+          caja(gruposNivel.p2, -1.45, 4.35, 4.5, 0.12, 1.0, 7.8, matBarandal, false);
+          var matVentanilla = new THREE.MeshStandardMaterial({
+            color: '#FFFFFF', emissive: '#D8B2C2', emissiveIntensity: 0.35,
+          });
+          [2.4, 4.4, 6.4].forEach(function (vz) {
+            caja(gruposNivel.p2, 4.75, 5.2, vz, 0.16, 0.9, 1.1, matVentanilla, false);
+          });
+        }
 
         // ===================================================================
         // MESHES INTERACTIVOS POR ZONA + ETIQUETAS PROYECTADAS
         // ===================================================================
-        var interactivos = [];
         var mapaZonas = {};
         var elementosEtiqueta = {};
+        var zonasConEtiqueta = ZONAS.slice();
 
         function crearMeshZona(zona) {
           var g = zona.geometria;
+          if (voxeles && zona.acabado) {
+            var piezas = voxeles.construirZona(zona);
+            var xEtiqueta = zona.id === 'pb-caseta-vigilancia' ? g.x - 2.2 : g.x;
+            registrarZona(
+              zona,
+              piezas.material,
+              new THREE.Vector3(xEtiqueta, piezas.yEtiqueta, g.z),
+              new THREE.Vector3(xEtiqueta, piezas.suelo + 1.05, g.z)
+            );
+            return;
+          }
           var grupo = gruposNivel[zona.nivel];
           var contenedor = new THREE.Group();
           contenedor.position.set(g.x, g.y, g.z);
@@ -480,12 +607,15 @@ export function generarHtmlRecorrido3D(
           grupo.add(contenedor);
 
           interactivos.push(principal);
+          registrarZona(zona, mat, new THREE.Vector3(g.x, g.y + (g.h * 0.55) + 0.55, g.z));
+        }
+
+        function registrarZona(zona, material, labelPos, labelInterior) {
           mapaZonas[zona.id] = {
             zona: zona,
-            mesh: principal,
-            material: mat,
-            baseColor: new THREE.Color(g.color),
-            labelPos: new THREE.Vector3(g.x, g.y + (g.h * 0.55) + 0.55, g.z),
+            material: material,
+            labelPos: labelPos,
+            labelInterior: labelInterior,
           };
 
           var btn = document.createElement('button');
@@ -504,6 +634,25 @@ export function generarHtmlRecorrido3D(
         }
 
         ZONAS.forEach(crearMeshZona);
+        if (voxeles) {
+          var anexos = ${estilo === 'voxeles' ? JSON.stringify(ANEXOS_VOXELES) : '[]'};
+          anexos.forEach(function (anexo) {
+            var piezas = voxeles.construirAnexo(anexo);
+            var g = anexo.geometria;
+            mapaZonas[anexo.id] = {
+              labelPos: new THREE.Vector3(g.x, piezas.yEtiqueta, g.z),
+              labelInterior: new THREE.Vector3(g.x, piezas.suelo + 1.05, g.z),
+            };
+            var etiqueta = document.createElement('span');
+            etiqueta.className = 'etiqueta secundaria';
+            etiqueta.style.pointerEvents = 'none';
+            etiqueta.textContent = anexo.nombre;
+            capaEtiquetas.appendChild(etiqueta);
+            elementosEtiqueta[anexo.id] = etiqueta;
+            zonasConEtiqueta.push(anexo);
+          });
+          voxeles.construirBloques();
+        }
 
         // ===================================================================
         // CÁMARA ORBITAL SUAVE + VUELOS ANIMADOS
@@ -513,6 +662,7 @@ export function generarHtmlRecorrido3D(
         var spherical = { theta: 0.72, phi: 0.96, radius: 46 };
         var goalSpherical = { theta: 0.72, phi: 0.96, radius: 46 };
         var animandoVuelo = false;
+        var interiorVoxeles = false;
         var radioMinimo = 3.2;
         var radioMaximo = 64;
         var phiMinimo = 0.14;
@@ -562,6 +712,7 @@ export function generarHtmlRecorrido3D(
             x: (a.x + b.x) / 2,
             y: (a.y + b.y) / 2,
             distancia: Math.max(12, Math.hypot(a.x - b.x, a.y - b.y)),
+            angulo: Math.atan2(b.y - a.y, b.x - a.x),
           };
         }
 
@@ -584,6 +735,25 @@ export function generarHtmlRecorrido3D(
           camGoalTarget.z = THREE.MathUtils.clamp(camGoalTarget.z, -32, 28);
         }
 
+        function desplazarCamara(dx, dy) {
+          var escala = 2 * spherical.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+            / Math.max(1, lienzo.clientHeight);
+          var lateral = -dx * escala;
+          var longitudinal = dy * escala;
+          var seno = Math.sin(spherical.theta);
+          var coseno = Math.cos(spherical.theta);
+          camGoalTarget.x += lateral * coseno - longitudinal * seno;
+          camGoalTarget.z -= lateral * seno + longitudinal * coseno;
+          limitarObjetivo();
+        }
+
+        function orbitarCamara(dx, dy, giro) {
+          goalSpherical.theta -= dx * 0.0055 + giro;
+          goalSpherical.phi = THREE.MathUtils.clamp(
+            goalSpherical.phi - dy * 0.0055, phiMinimo, phiMaximo
+          );
+        }
+
         superficie.addEventListener('pointerdown', function (e) {
           var etiqueta = e.target.closest('.etiqueta');
           if ((e.target !== lienzo && !etiqueta) || e.button !== 0) return;
@@ -604,6 +774,7 @@ export function generarHtmlRecorrido3D(
         superficie.addEventListener('pointermove', function (e) {
           var anterior = punteros.get(e.pointerId);
           if (!anterior) return;
+          var gestoMovil = voxeles && e.pointerType !== 'mouse';
           var punto = { x: e.clientX, y: e.clientY };
           punteros.set(e.pointerId, punto);
           if (punteros.size === 1) {
@@ -613,10 +784,10 @@ export function generarHtmlRecorrido3D(
               toquePosible = false;
               tomarControlDeCamara();
             }
-            goalSpherical.theta -= (punto.x - anterior.x) * 0.0055;
-            goalSpherical.phi = THREE.MathUtils.clamp(
-              goalSpherical.phi - (punto.y - anterior.y) * 0.0055, phiMinimo, phiMaximo
-            );
+            var dx = punto.x - anterior.x;
+            var dy = punto.y - anterior.y;
+            if (gestoMovil) desplazarCamara(dx, dy);
+            else orbitarCamara(dx, dy, 0);
             return;
           }
           var pellizco = medirPellizco();
@@ -625,15 +796,17 @@ export function generarHtmlRecorrido3D(
           goalSpherical.radius = THREE.MathUtils.clamp(
             goalSpherical.radius * factor, radioMinimo, radioMaximo
           );
-          var escalaPan = 2 * spherical.radius * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-            / Math.max(1, lienzo.clientHeight);
-          var lateral = (pellizcoAnterior.x - pellizco.x) * escalaPan;
-          var longitudinal = (pellizco.y - pellizcoAnterior.y) * escalaPan;
-          var seno = Math.sin(spherical.theta);
-          var coseno = Math.cos(spherical.theta);
-          camGoalTarget.x += lateral * coseno - longitudinal * seno;
-          camGoalTarget.z -= lateral * seno + longitudinal * coseno;
-          limitarObjetivo();
+          var desplazamientoX = pellizco.x - pellizcoAnterior.x;
+          var desplazamientoY = pellizco.y - pellizcoAnterior.y;
+          if (gestoMovil) {
+            var delta = pellizco.angulo - pellizcoAnterior.angulo;
+            var giro = Math.min(pellizco.distancia, pellizcoAnterior.distancia) > 19
+              ? Math.atan2(Math.sin(delta), Math.cos(delta)) * 0.8
+              : 0;
+            orbitarCamara(-desplazamientoX, -desplazamientoY, -giro);
+          } else {
+            desplazarCamara(desplazamientoX, desplazamientoY);
+          }
           pellizcoAnterior = pellizco;
         });
 
@@ -672,19 +845,30 @@ export function generarHtmlRecorrido3D(
           ndc.x = ((toque.x - rect.left) / rect.width) * 2 - 1;
           ndc.y = 1 - ((toque.y - rect.top) / rect.height) * 2;
           raycaster.setFromCamera(ndc, camera);
-          var visibles = interactivos.filter(function (m) {
-            var z = mapaZonas[m.userData.zonaId].zona;
-            return nivelActivo === 'completo' || z.nivel === nivelActivo;
+          var visibles = interactivos.filter(function (malla) {
+            var datos = malla.userData;
+            var nivel = datos.nivel || mapaZonas[datos.zonaId].zona.nivel;
+            return malla.parent.visible && (nivelActivo === 'completo' || nivel === nivelActivo);
           });
-          return raycaster.intersectObjects(visibles, false)[0];
+          var impactos = raycaster.intersectObjects(visibles, false);
+          for (var i = 0; i < impactos.length; i++) {
+            var impacto = impactos[i];
+            var datos = impacto.object.userData;
+            var zonaInstancia = datos.zonasPorInstancia && datos.zonasPorInstancia[impacto.instanceId];
+            var zonaId = datos.zonaId || (zonaInstancia && zonaInstancia.id);
+            if (zonaId) return { zonaId: zonaId, punto: impacto.point };
+          }
+          return null;
         }
 
         function centrarToque(zonaId, impacto) {
           planoObjetivo.constant = -camTarget.y;
-          var punto = impacto && impacto.object.userData.zonaId === zonaId
-            ? impacto.point
+          var punto = impacto && impacto.zonaId === zonaId
+            ? impacto.punto
             : zonaId
-              ? new THREE.Vector3().fromArray(mapaZonas[zonaId].zona.camara.target)
+              ? new THREE.Vector3().fromArray(
+                  (interiorVoxeles ? mapaZonas[zonaId].zona.camaraInterior : mapaZonas[zonaId].zona.camara).target
+                )
               : raycaster.ray.intersectPlane(planoObjetivo, puntoEnPlano);
           tomarControlDeCamara();
           if (punto) {
@@ -704,7 +888,7 @@ export function generarHtmlRecorrido3D(
 
         function procesarToque(toque, tipoPuntero) {
           var impacto = impactoEnZona(toque);
-          var zonaId = toque.zonaId || (impacto && impacto.object.userData.zonaId);
+          var zonaId = toque.zonaId || (impacto && impacto.zonaId);
           if (tipoPuntero === 'mouse') {
             if (zonaId) seleccionarZona(zonaId, true);
             return;
@@ -732,11 +916,23 @@ export function generarHtmlRecorrido3D(
         var zonaActivaId = null;
         var mostrarEtiquetas = true;
 
-        function aplicarVisibilidadNivel(nivel) {
+        function aplicarVisibilidadNivel(nivel, interior) {
           nivelActivo = nivel;
           gruposNivel.pb.visible = nivel === 'completo' || nivel === 'pb';
           gruposNivel.p1.visible = nivel === 'completo' || nivel === 'p1';
           gruposNivel.p2.visible = nivel === 'completo' || nivel === 'p2';
+          if (voxeles) {
+            interiorVoxeles = !!interior;
+            radioMinimo = interiorVoxeles ? 1.45 : 3.2;
+            radioMaximo = interiorVoxeles ? 35 : 64;
+            camera.near = interiorVoxeles ? 0.09 : 0.2;
+            camera.updateProjectionMatrix();
+            if (nivel !== 'completo' && zonaActivaId && mapaZonas[zonaActivaId].zona.nivel !== nivel) {
+              seleccionarZona(null, false, false);
+            }
+            voxeles.cambiarVista(nivel, interiorVoxeles);
+            renderer.shadowMap.needsUpdate = true;
+          }
         }
 
         function vistaAereaNivel(nivel) {
@@ -755,7 +951,7 @@ export function generarHtmlRecorrido3D(
         function vistaInteriorNivel(nivel, zonaId) {
           var targetZona = zonaId && mapaZonas[zonaId] ? mapaZonas[zonaId].zona : null;
           if (targetZona) {
-            aplicarVisibilidadNivel(targetZona.nivel);
+            aplicarVisibilidadNivel(targetZona.nivel, true);
             sincronizarCamaraDesdeVector(
               new THREE.Vector3(targetZona.camaraInterior.pos[0], targetZona.camaraInterior.pos[1], targetZona.camaraInterior.pos[2]),
               new THREE.Vector3(targetZona.camaraInterior.target[0], targetZona.camaraInterior.target[1], targetZona.camaraInterior.target[2])
@@ -763,7 +959,7 @@ export function generarHtmlRecorrido3D(
             return;
           }
           var n = nivel === 'completo' ? 'p1' : nivel;
-          aplicarVisibilidadNivel(n);
+          aplicarVisibilidadNivel(n, true);
           if (n === 'pb') {
             sincronizarCamaraDesdeVector(new THREE.Vector3(6.5, -1.1, 8.0), new THREE.Vector3(-5.0, -2.1, 2.0));
           } else if (n === 'p2') {
@@ -787,14 +983,17 @@ export function generarHtmlRecorrido3D(
             cur.material.emissiveIntensity = 0.45;
             if (elementosEtiqueta[zonaId]) elementosEtiqueta[zonaId].classList.add('activa');
             if (moverCamara !== false) {
+              var vista = interiorVoxeles ? cur.zona.camaraInterior : cur.zona.camara;
               sincronizarCamaraDesdeVector(
-                new THREE.Vector3(cur.zona.camara.pos[0], cur.zona.camara.pos[1], cur.zona.camara.pos[2]),
-                new THREE.Vector3(cur.zona.camara.target[0], cur.zona.camara.target[1], cur.zona.camara.target[2])
+                new THREE.Vector3().fromArray(vista.pos),
+                new THREE.Vector3().fromArray(vista.target)
               );
             }
           }
           if (notificarRN) {
-            enviarRN({ tipo: 'seleccionar', zonaId: zonaId, moverCamara: moverCamara !== false });
+            enviarRN({
+              tipo: 'seleccionar', zonaId: zonaId, moverCamara: moverCamara !== false && !interiorVoxeles,
+            });
           }
         }
 
@@ -806,12 +1005,15 @@ export function generarHtmlRecorrido3D(
           } else if (cmd.tipo === 'aerea') {
             vistaAereaNivel(cmd.nivel || nivelActivo);
           } else if (cmd.tipo === 'interior') {
-            vistaInteriorNivel(cmd.nivel || nivelActivo, cmd.zonaId || zonaActivaId);
+            var zonaInterior = voxeles && cmd.zonaId === null ? null : cmd.zonaId || zonaActivaId;
+            vistaInteriorNivel(cmd.nivel || nivelActivo, zonaInterior);
           } else if (cmd.tipo === 'enfocar') {
-            if (cmd.nivel) aplicarVisibilidadNivel(cmd.nivel);
-            seleccionarZona(cmd.zonaId, false);
+            if (cmd.nivel && !cmd.interior) aplicarVisibilidadNivel(cmd.nivel);
             if (cmd.interior && cmd.zonaId && mapaZonas[cmd.zonaId]) {
+              seleccionarZona(cmd.zonaId, false, false);
               vistaInteriorNivel(cmd.nivel || mapaZonas[cmd.zonaId].zona.nivel, cmd.zonaId);
+            } else {
+              seleccionarZona(cmd.zonaId, false);
             }
           } else if (cmd.tipo === 'etiquetas') {
             mostrarEtiquetas = !!cmd.mostrar;
@@ -825,18 +1027,29 @@ export function generarHtmlRecorrido3D(
           if (!mostrarEtiquetas) return;
           var w = window.innerWidth;
           var h = window.innerHeight;
-          for (var i = 0; i < ZONAS.length; i++) {
-            var z = ZONAS[i];
+          for (var i = 0; i < zonasConEtiqueta.length; i++) {
+            var z = zonasConEtiqueta[i];
             var el = elementosEtiqueta[z.id];
             var visiblePorNivel = nivelActivo === 'completo'
               ? (z.esPrincipal && (z.nivel === 'p1' || z.id === 'pb-areas-verdes' || z.id === 'pb-estacionamiento' || z.id === 'p2-servicios-escolares' || z.id === 'p2-lab-computo-1' || z.id === 'p2-direccion')) || z.id === zonaActivaId
               : z.nivel === nivelActivo;
 
+            if (voxeles && nivelActivo === 'completo'
+              && (z.id === 'pb-caseta-vigilancia' || z.id === 'p1-caseta-vigilancia')) {
+              visiblePorNivel = true;
+            }
             if (!visiblePorNivel) {
               el.style.display = 'none';
               continue;
             }
-            proj.copy(mapaZonas[z.id].labelPos).project(camera);
+            var datosZona = mapaZonas[z.id];
+            var punto = interiorVoxeles && datosZona.labelInterior ? datosZona.labelInterior : datosZona.labelPos;
+            var distanciaEtiquetas = Math.max(5, spherical.radius * 1.4);
+            if (interiorVoxeles && z.id !== zonaActivaId && camTarget.distanceToSquared(punto) > distanciaEtiquetas * distanciaEtiquetas) {
+              el.style.display = 'none';
+              continue;
+            }
+            proj.copy(punto).project(camera);
             if (proj.z < -1 || proj.z > 1) {
               el.style.display = 'none';
               continue;

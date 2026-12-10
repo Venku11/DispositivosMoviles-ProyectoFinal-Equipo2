@@ -30,6 +30,7 @@ import { WebView, type WebViewMessageEvent } from 'react-native-webview';
 import { colores, espacio, radio } from '@/componentes/tema';
 import { generarHtmlRecorrido3D, type ZonaParaEscena } from '@/lib/escena3dHtml';
 import {
+  BLOQUES_AULAS,
   ETIQUETA_NIVEL,
   COLOR_CATEGORIA_ZONA,
   ICONO_CATEGORIA_ZONA,
@@ -129,18 +130,32 @@ export default function Recorrido3D() {
   // Se congela el HTML inicial una vez cargados los lugares para no reiniciar la cámara en recargas.
   const htmlInicial = useMemo(() => {
     if (lugares === null) return null;
-    const zonasEscena: ZonaParaEscena[] = ZONAS_MAQUETA.map((z) => ({
-      id: z.id,
-      nombre: z.nombre,
-      etiquetaCorta: z.etiquetaCorta,
-      nivel: z.nivel,
-      esPrincipal: z.esPrincipal,
-      vinculadaBD: lugaresPorZona.get(z.id) !== null,
-      geometria: z.geometria,
-      camara: z.camara,
-      camaraInterior: z.camaraInterior,
-    }));
-    return generarHtmlRecorrido3D(zonasEscena, colores.primario);
+    const zonasEscena: ZonaParaEscena[] = ZONAS_MAQUETA.map((zona) => {
+      const geometria = { ...zona.geometria, ...zona.geometriaVoxeles };
+      const trasladar = ([x, y, z]: [number, number, number]): [number, number, number] => [
+        x + geometria.x - zona.geometria.x,
+        y + geometria.y - zona.geometria.y,
+        z + geometria.z - zona.geometria.z,
+      ];
+      return {
+        id: zona.id,
+        nombre: zona.nombre,
+        etiquetaCorta: zona.id === 'pb-caseta-vigilancia' ? 'Caseta de vigilancia · PB'
+          : zona.id === 'p1-caseta-vigilancia' ? 'Caseta de vigilancia · Piso 1'
+          : zona.etiquetaCorta,
+        nivel: zona.nivel,
+        esPrincipal: zona.esPrincipal,
+        vinculadaBD: lugaresPorZona.get(zona.id) !== null,
+        acabado: zona.acabado,
+        ladoAcceso: zona.accesoVoxeles,
+        cuartosOficina: zona.id === 'p2-oficinas' ? 4 : undefined,
+        bloquesAulas: zona.id === 'p1-aulas' ? BLOQUES_AULAS : undefined,
+        geometria,
+        camara: { pos: trasladar(zona.camara.pos), target: trasladar(zona.camara.target) },
+        camaraInterior: { pos: trasladar(zona.camaraInterior.pos), target: trasladar(zona.camaraInterior.target) },
+      };
+    });
+    return generarHtmlRecorrido3D(zonasEscena, colores.primario, undefined, 'voxeles');
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lugares !== null]);
 
@@ -612,6 +627,7 @@ export default function Recorrido3D() {
               <Pressable
                 style={s.botonSecundario}
                 onPress={() => {
+                  setRecorridoActivo(false);
                   setNivelActivo(zonaTarjeta.nivel);
                   setModoInterior(true);
                   enviarComando({
@@ -652,7 +668,9 @@ export default function Recorrido3D() {
       ) : (
         <View style={[s.ayudaInferior, { bottom: Math.max(insets.bottom, espacio.m) }]} pointerEvents="none">
           <Text style={s.ayudaTexto}>
-            1 dedo gira · 2 dedos acercan y desplazan · Doble toque centra
+            {modoInterior
+              ? '1 dedo desplaza · 2 dedos giran o acercan · Toca para ver la ficha'
+              : '1 dedo desplaza · 2 dedos giran o acercan · Doble toque centra'}
           </Text>
         </View>
       )}
