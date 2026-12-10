@@ -302,6 +302,7 @@ function TarjetaLugar({
   onAbrir: () => void;
   onAbrirAR: () => void;
 }) {
+  const accionesExtra = (lugar.modelo_url ? 1 : 0) + (tieneMarcador ? 1 : 0);
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
 
   return (
@@ -341,9 +342,18 @@ function TarjetaLugar({
         </View>
 
         <View style={s.acciones}>
-          <Boton titulo="Ver detalle" variante="primario" compacto estrecho={compacta} onPress={onAbrir} style={s.accion} />
+          {/* Con tres acciones, "Ver detalle" ocupa su propia fila y las otras dos se reparten la
+              siguiente: así ningún título se parte en varias líneas. */}
+          <Boton
+            titulo="Ver detalle"
+            variante="primario"
+            compacto
+            estrecho={compacta}
+            onPress={onAbrir}
+            style={accionesExtra >= 2 ? s.accionCompleta : s.accion}
+          />
           {lugar.modelo_url && (
-            <Boton titulo="Ver en AR" variante="ar" compacto estrecho={compacta} onPress={onAbrirAR} style={s.accion} />
+            <Boton titulo="Ver en AR" variante="ar" compacto estrecho onPress={onAbrirAR} style={s.accion} />
           )}
           {tieneMarcador && (
             <Boton
@@ -351,7 +361,7 @@ function TarjetaLugar({
               variante="secundario"
               icono="walk"
               compacto
-              estrecho={compacta}
+              estrecho
               onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
               style={s.accion}
             />
@@ -411,6 +421,7 @@ const s = StyleSheet.create({
   suave: { color: colores.textoSuave, flexShrink: 1 },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
   accion: { flexGrow: 1, flexBasis: 0, minWidth: 120 },
+  accionCompleta: { flexGrow: 1, flexBasis: '100%' },
   // `top` (debajo de los botones de ubicación y satélite) se calcula en el render.
   boton3D: { position: 'absolute', right: MARGEN_PANTALLA, zIndex: zIndex.controles },
 });

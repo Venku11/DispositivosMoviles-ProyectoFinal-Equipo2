@@ -141,6 +141,10 @@ export function Boton({
           <Text
             style={[tipografia.boton, { color: aspecto.texto, textAlign: 'center', flexShrink: 1 }]}
             maxFontSizeMultiplier={escalaFuenteMax.control}
+            // Una sola línea: si el título no cabe, la letra se achica un poco en lugar de partirse.
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
           >
             {titulo}
           </Text>
