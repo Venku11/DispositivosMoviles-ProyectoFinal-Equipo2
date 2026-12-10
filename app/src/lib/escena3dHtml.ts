@@ -74,7 +74,7 @@ export function generarHtmlRecorrido3D(
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Recorrido 3D UPIIT</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -156,6 +156,12 @@ export function generarHtmlRecorrido3D(
       color: ${primario};
       box-shadow: 0 2px 6px rgba(0,0,0,0.12);
       pointer-events: none;
+    }
+    @media (max-width: 380px) {
+      .etiqueta { gap: 3px; padding: 3px 6px; font-size: 10px; }
+      .etiqueta.secundaria { font-size: 9px; }
+      #estado-carga { padding: 16px; font-size: 12px; }
+      #brujula { right: 8px; top: 8px; width: 30px; height: 30px; font-size: 10px; }
     }
   </style>
 </head>
@@ -1265,7 +1271,7 @@ export function generarHtmlVisorAR3D(opciones: {
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>AR - ${nombreEsc}</title>
   <script id="motor-modelo" type="module" src="${SCRIPT_MODEL_VIEWER}"></script>
   <style>
@@ -1304,6 +1310,10 @@ export function generarHtmlVisorAR3D(opciones: {
       box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
     }
     .oculto { display: none; }
+    @media (max-width: 380px) {
+      .boton-ar { top: 8px; right: 8px; min-height: 44px; max-width: calc(100% - 16px); padding: 8px 12px; font-size: 12px; }
+      .aviso-carga { top: 8px; left: 8px; max-width: calc(100% - 16px); padding: 6px 10px; font-size: 11px; }
+    }
   </style>
 </head>
 <body>
@@ -1350,7 +1360,7 @@ export function generarHtmlVisorAR3D(opciones: {
 <html lang="es">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Vista 3D - ${nombreEsc}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1388,6 +1398,11 @@ export function generarHtmlVisorAR3D(opciones: {
       font-weight: 600;
     }
     .oculto { display: none !important; }
+    @media (max-width: 380px) {
+      #insignia { top: 8px; left: 8px; right: 8px; justify-content: flex-start; flex-wrap: wrap; gap: 4px; }
+      .pildora { max-width: 100%; padding: 4px 7px; font-size: 10px; overflow-wrap: anywhere; }
+      #fallback { padding: 16px; font-size: 12px; }
+    }
   </style>
 </head>
 <body>

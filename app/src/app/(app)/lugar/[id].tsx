@@ -15,7 +15,11 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type StyleProp,
+  type ViewStyle,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { esPantallaCompacta } from '@/componentes/tema';
 import { VistaPreviaModelo } from '@/componentes/VistaPreviaModelo';
 import { useSesion } from '@/contexto/Sesion';
 import {
@@ -68,7 +72,14 @@ export default function DetalleLugar() {
     origen?: string;
     desde?: string;
   }>();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
+  const compacta = esPantallaCompacta(width, height);
+  const margen = compacta ? espacio.sm : MARGEN_PANTALLA;
+  const altoGaleria = compacta ? Math.min(230, height * 0.39) : ALTO_GALERIA;
+  const altoGaleriaVacia = compacta ? Math.min(160, height * 0.32) : ALTO_GALERIA_VACIA;
+  const [altoBarra, setAltoBarra] = useState(ALTURA_BARRA_ACCIONES);
+  const estiloHoja = [s.hoja, compacta && s.hojaCompacta, { paddingLeft: left + margen, paddingRight: right + margen }];
   const router = useRouter();
   const enFoco = useIsFocused();
   const { perfil } = useSesion();
@@ -234,7 +245,7 @@ export default function DetalleLugar() {
       {error && lugar === undefined ? (
         <EstadoError mensaje={error} onReintentar={reintentar} />
       ) : lugar === undefined ? (
-        <EsqueletoLugar />
+        <EsqueletoLugar ancho={width} altoGaleria={altoGaleria} estiloHoja={estiloHoja} />
       ) : lugar === null ? (
         <EstadoVacio
           titulo="Este lugar ya no está disponible."
@@ -247,7 +258,7 @@ export default function DetalleLugar() {
               // flexGrow: si el contenido es corto, la hoja llega hasta la barra de acciones
               // y el mapa queda justo encima de ella.
               flexGrow: 1,
-              paddingBottom: espacioDock + ALTURA_BARRA_ACCIONES + espacio.m,
+              paddingBottom: espacioDock + altoBarra + espacio.m,
             }}
           >
             <View>
@@ -265,7 +276,7 @@ export default function DetalleLugar() {
                     <ImagenConFondo
                       uri={item}
                       accessibilityLabel={`Foto ${index + 1} de ${lugar.nombre}`}
-                      style={{ width, height: ALTO_GALERIA }}
+                      style={{ width, height: altoGaleria }}
                     />
                   )}
                 />
@@ -273,7 +284,7 @@ export default function DetalleLugar() {
                 <ImagenConFondo
                   uri={null}
                   iconoVacio="image-outline"
-                  style={{ width, height: ALTO_GALERIA_VACIA }}
+                  style={{ width, height: altoGaleriaVacia }}
                 />
               )}
 
@@ -298,10 +309,10 @@ export default function DetalleLugar() {
             </View>
 
             {/* Hoja de contenido: sube sobre la galería. */}
-            <View style={s.hoja}>
+            <View style={estiloHoja}>
               <View style={s.cuerpo}>
                 <View style={s.encabezado}>
-                  <Text accessibilityRole="header" style={[tipografia.titulo, s.nombre]}>
+                  <Text accessibilityRole="header" style={[compacta ? tipografia.encabezado : tipografia.titulo, s.nombre]}>
                     {lugar.nombre}
                   </Text>
 
@@ -373,11 +384,14 @@ export default function DetalleLugar() {
           </ScrollView>
 
           {/* Acciones fijas: AR (solo si el lugar tiene modelo 3D), recorrido 3D del campus y mapa. */}
-          <BarraAcciones>
+          <BarraAcciones
+            onLayout={(e) => setAltoBarra(e.nativeEvent.layout.height)}
+            style={[s.barra, compacta && s.barraCompacta, { left: left + margen, right: right + margen }]}
+          >
             {lugar.modelo_url ? (
-              <Boton variante="ar" titulo="Ver en AR" onPress={abrirAR} style={s.botonFlexible} />
+              <Boton variante="ar" titulo="Ver en AR" estrecho={compacta} onPress={abrirAR} style={s.botonFlexible} />
             ) : null}
-            <Boton variante="secundario" titulo="Ver 3D" icono="cube-outline" onPress={abrir3D} style={s.botonFlexible} />
+            <Boton variante="secundario" titulo="Ver 3D" icono="cube-outline" estrecho={compacta} onPress={abrir3D} style={s.botonFlexible} />
             <BotonIcono
               icono="map-marker-outline"
               etiqueta="Ver en el mapa"
@@ -392,9 +406,11 @@ export default function DetalleLugar() {
 }
 
 // Espera con la forma del detalle: galería, nombre, categoría y descripción.
-function EsqueletoLugar() {
-  const { width } = useWindowDimensions();
-
+function EsqueletoLugar({ ancho, altoGaleria, estiloHoja }: {
+  ancho: number;
+  altoGaleria: number;
+  estiloHoja: StyleProp<ViewStyle>;
+}) {
   return (
     <View
       accessible
@@ -402,8 +418,8 @@ function EsqueletoLugar() {
       accessibilityLabel="Cargando lugar"
       style={s.esqueleto}
     >
-      <Esqueleto ancho={width} alto={ALTO_GALERIA} radio={0} />
-      <View style={s.hoja}>
+      <Esqueleto ancho={ancho} alto={altoGaleria} radio={0} />
+      <View style={estiloHoja}>
         <View style={s.cuerpo}>
           <View style={s.encabezado}>
             <Esqueleto ancho="70%" alto={26} />
@@ -459,6 +475,7 @@ const s = StyleSheet.create({
     paddingHorizontal: MARGEN_PANTALLA,
     flexGrow: 1,
   },
+  hojaCompacta: { paddingTop: espacio.m },
   cuerpo: {
     width: '100%',
     maxWidth: ANCHO_MAX_CONTENIDO,
@@ -486,5 +503,7 @@ const s = StyleSheet.create({
   // El texto del botón se alinea con el del resto de la tarjeta.
   botonHerramienta: { alignSelf: 'flex-start', marginLeft: -espacio.m },
 
-  botonFlexible: { flex: 1 },
+  barra: { flexWrap: 'wrap' },
+  barraCompacta: { gap: espacio.s, padding: espacio.s },
+  botonFlexible: { flexGrow: 1, flexBasis: 0, minWidth: 96 },
 });

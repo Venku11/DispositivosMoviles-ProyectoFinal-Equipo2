@@ -16,6 +16,7 @@ import {
   type ComponentProps,
   type ForwardRefExoticComponent,
   type RefAttributes,
+  type ReactNode,
 } from 'react';
 import {
   BackHandler,
@@ -26,9 +27,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { esPantallaCompacta } from '@/componentes/tema';
 import { generarHtmlRecorrido3D, type ZonaParaEscena } from '@/lib/escena3dHtml';
 import {
   BLOQUES_AULAS,
@@ -79,6 +83,7 @@ import {
 } from '@/ui/tokens';
 
 const NIVELES: VistaNivel[] = ['completo', 'pb', 'p1', 'p2'];
+const NIVELES_CORTOS: Record<VistaNivel, string> = { completo: 'Todo', pb: 'PB', p1: 'P1', p2: 'P2' };
 
 // react-native-webview v14 implementa forwardRef con injectJavaScript en Android/iOS,
 // aunque su índice de tipos base omite RefAttributes.
@@ -100,7 +105,14 @@ export default function Recorrido3D() {
   const router = useRouter();
   const { zonaId, lugarId } = useLocalSearchParams<{ zonaId?: string; lugarId?: string }>();
   const enFoco = useIsFocused();
+  const { width, height } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
   const dock = useEspacioDock();
+  const compacta = esPantallaCompacta(width - left - right, height);
+  const margen = compacta ? espacio.sm : MARGEN_PANTALLA;
+  const [altoVista, setAltoVista] = useState(0);
+  const [altoControles, setAltoControles] = useState(0);
+  const [altoGuia, setAltoGuia] = useState(0);
   const webViewRef = useRef<WebViewHandle>(null);
 
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
@@ -475,14 +487,66 @@ export default function Recorrido3D() {
   const idDestino = (datosTarjeta?.lugar ?? lugarReferencia)?.id;
   const mostrarFotoReal =
     !!datosTarjeta?.fotoPortadaUrl && datosTarjeta.fotoPortadaUrl !== fotoFallidaUrl;
+  const altoDisponible = (altoVista || height) - dock - altoControles - espacio.l;
+  const maximoInferior = Math.min(height * 0.42, altoDisponible);
+  const separacionInferior = compacta ? espacio.xs : espacio.s;
+  const limiteTarjeta = Math.max(0, maximoInferior - (recorridoActivo ? altoGuia + separacionInferior : 0));
+  const estiloTituloTarjeta = compacta ? [tipografia.subtitulo, s.tituloCompacto] : tipografia.subtitulo;
+  const accionesZonaEnDosFilas = !!zonaTarjeta && width - left - right <= 390;
 
   function abrirLugar(pathname: '/(app)/lugar/[id]' | '/(app)/ar/[id]') {
     if (!idDestino) return;
     router.push({ pathname, params: { id: idDestino, origen: 'mapa', desde: 'recorrido-3d' } });
   }
 
+  const botonEntrar = zonaTarjeta && (
+    <Boton
+      titulo="Entrar"
+      variante="secundario"
+      icono="eye-outline"
+      compacto
+      estrecho
+      anchoCompleto={accionesZonaEnDosFilas}
+      style={accionesZonaEnDosFilas ? undefined : s.botonZona}
+      onPress={() => {
+        setRecorridoActivo(false);
+        setNivelActivo(zonaTarjeta.nivel);
+        setModoInterior(true);
+        enviarComando({ tipo: 'enfocar', zonaId: zonaTarjeta.id, nivel: zonaTarjeta.nivel, interior: true });
+      }}
+    />
+  );
+
+  const accionesRuta = rutaManual && (
+    <View style={s.piePanel}>
+      <View style={s.botones}>
+        <BotonRuta texto="Anterior" compacto={compacta} accion={() => avanzarRuta(-1)} deshabilitado={rutaManual.paso === 0} />
+        <BotonRuta texto="Siguiente" compacto={compacta} variante="primario" accion={() => avanzarRuta(1)}
+          deshabilitado={rutaManual.paso === rutaManual.tramos.length - 1} />
+      </View>
+      <Boton titulo="Finalizar ruta" variante="texto" compacto estrecho={compacta} anchoCompleto onPress={finalizarRuta} />
+    </View>
+  );
+
+  const accionesZona = (
+    <View style={s.accionesZona}>
+      {accionesZonaEnDosFilas && botonEntrar}
+      <View style={s.filaAccionesZona}>
+        {!accionesZonaEnDosFilas && botonEntrar}
+        <Boton
+          titulo="Ver ficha" variante="secundario" compacto estrecho
+          deshabilitado={!idDestino} style={s.botonZona} onPress={() => abrirLugar('/(app)/lugar/[id]')}
+        />
+        <Boton
+          titulo="Ver en AR" variante="ar" compacto estrecho
+          deshabilitado={!idDestino} style={s.botonZona} onPress={() => abrirLugar('/(app)/ar/[id]')}
+        />
+      </View>
+    </View>
+  );
+
   return (
-    <View style={s.pantalla}>
+    <View style={s.pantalla} onLayout={(e) => setAltoVista(e.nativeEvent.layout.height)}>
       <Stack.Screen options={{ title: 'Recorrido 3D del Campus' }} />
 
       {Platform.OS === 'web' ? (
@@ -510,18 +574,24 @@ export default function Recorrido3D() {
       )}
 
       {/* Selector de niveles y herramientas de cámara: chips de cristal claro sobre la maqueta. */}
-      <View style={s.capaSuperior} pointerEvents="box-none">
+      <View
+        style={[s.capaSuperior, { left, right }, compacta && s.capaSuperiorCompacta]}
+        pointerEvents="box-none"
+        onLayout={(e) => setAltoControles(e.nativeEvent.layout.height)}
+      >
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
           style={s.filaScroll}
-          contentContainerStyle={s.filaChips}
+          contentContainerStyle={[s.filaChips, { paddingHorizontal: margen }, compacta && s.filaChipsCompacta]}
         >
           {NIVELES.map((nivel) => (
             <Chip
               key={nivel}
               sobreMapa
-              texto={ETIQUETA_NIVEL[nivel]}
+              compacto={compacta}
+              texto={compacta ? NIVELES_CORTOS[nivel] : ETIQUETA_NIVEL[nivel]}
+              accessibilityLabel={ETIQUETA_NIVEL[nivel]}
               activo={nivelActivo === nivel}
               deshabilitado={!!rutaManual}
               onPress={() => cambiarNivel(nivel)}
@@ -533,10 +603,11 @@ export default function Recorrido3D() {
           horizontal
           showsHorizontalScrollIndicator={false}
           style={s.filaScroll}
-          contentContainerStyle={s.filaChips}
+          contentContainerStyle={[s.filaChips, { paddingHorizontal: margen }, compacta && s.filaChipsCompacta]}
         >
           <Chip
             sobreMapa
+            compacto={compacta}
             icono="routes"
             texto="¿A dónde quieres ir?"
             activo={!!rutaManual}
@@ -545,6 +616,7 @@ export default function Recorrido3D() {
           />
           <Chip
             sobreMapa
+            compacto={compacta}
             icono="drone"
             texto="Vista aérea"
             activo={false}
@@ -553,6 +625,7 @@ export default function Recorrido3D() {
           />
           <Chip
             sobreMapa
+            compacto={compacta}
             icono={modoInterior ? 'floor-plan' : 'door-open'}
             texto={modoInterior ? 'Salir al exterior' : 'Entrar al piso'}
             activo={modoInterior}
@@ -561,6 +634,7 @@ export default function Recorrido3D() {
           />
           <Chip
             sobreMapa
+            compacto={compacta}
             icono={recorridoActivo ? 'pause-circle-outline' : 'play-circle-outline'}
             texto={recorridoActivo ? 'Pausar guía' : 'Recorrido guiado'}
             activo={recorridoActivo}
@@ -568,6 +642,7 @@ export default function Recorrido3D() {
           />
           <Chip
             sobreMapa
+            compacto={compacta}
             icono={mostrarEtiquetas ? 'label-outline' : 'label-off-outline'}
             texto={mostrarEtiquetas ? 'Ocultar etiquetas' : 'Mostrar etiquetas'}
             activo={false}
@@ -576,19 +651,20 @@ export default function Recorrido3D() {
         </ScrollView>
 
         {error && (
-          <AvisoFlotante
-            icono="database-off-outline"
-            texto={`Modo referencia: no se pudieron consultar lugares de Supabase (${error}).`}
-            style={s.avisoError}
-          />
+          <ScrollView style={[s.limiteAviso, { marginHorizontal: margen, maxHeight: compacta ? 56 : 80 }]}>
+            <AvisoFlotante
+              icono="database-off-outline"
+              texto={`Modo referencia: no se pudieron consultar lugares de Supabase (${error}).`}
+            />
+          </ScrollView>
         )}
       </View>
 
       {/* Parte inferior: guía, tarjeta y ayuda se apilan sobre el dock (sin alturas fijas). */}
-      <View style={[s.inferior, { bottom: dock }]} pointerEvents="box-none">
+      <View style={[s.inferior, { bottom: dock, left, right, paddingHorizontal: margen }, compacta && s.inferiorCompacto]} pointerEvents="box-none">
         {/* Progreso del recorrido guiado */}
         {recorridoActivo && (
-          <Cristal tono="oscuro" radio={radios.l} style={s.bannerGuia}>
+          <Cristal tono="oscuro" radio={radios.l} style={s.bannerGuia} onLayout={(e) => setAltoGuia(e.nativeEvent.layout.height)}>
             <BotonIcono
               icono="chevron-left"
               etiqueta="Parada anterior"
@@ -596,10 +672,10 @@ export default function Recorrido3D() {
               onPress={() => irAParada(indiceParada - 1)}
             />
             <View style={s.bannerGuiaCentro} accessibilityLiveRegion="polite">
-              <Text style={[tipografia.etiqueta, numerosTabulares, s.textoSobreOscuro]}>
+              <Text style={[compacta ? tipografia.etiquetaChica : tipografia.etiqueta, numerosTabulares, s.textoSobreOscuro]} numberOfLines={2}>
                 Parada {indiceParada + 1} de {PARADAS_RECORRIDO_GUIADO.length} · {paradaActual.titulo}
               </Text>
-              <Text style={[tipografia.cuerpoChico, s.textoSuaveSobreOscuro]} numberOfLines={2}>
+              <Text style={[tipografia.cuerpoChico, s.textoSuaveSobreOscuro]} numberOfLines={compacta ? 1 : 2}>
                 {paradaActual.resumen}
               </Text>
             </View>
@@ -614,46 +690,37 @@ export default function Recorrido3D() {
 
         {/* Ruta manual paso a paso, o tarjeta del espacio seleccionado */}
         {rutaManual && tramoActual ? (
-          <Aparecer>
-            <Tarjeta variante="clay" alta padding={espacio.m} style={s.tarjeta}>
+          <Aparecer distancia={compacta ? espacio.xs : undefined}>
+            <PanelRecorrido compacto={compacta} limite={limiteTarjeta} acciones={accionesRuta} umbralPie={164}>
               <Text style={[tipografia.etiqueta, numerosTabulares, s.suave]}>
                 Paso {rutaManual.paso + 1} de {rutaManual.tramos.length} · {ETIQUETA_NIVEL[tramoActual.nivel]}
                 {tramoActual.nivelLlegada !== tramoActual.nivel ? ` → ${ETIQUETA_NIVEL[tramoActual.nivelLlegada]}` : ''}
               </Text>
-              <Text style={[tipografia.subtitulo, s.texto]} accessibilityLiveRegion="polite">
+              <Text style={[estiloTituloTarjeta, s.texto]} accessibilityLiveRegion="polite">
                 {tramoActual.indicacion}
               </Text>
-              <View style={s.botones}>
-                <BotonRuta
-                  texto="Anterior"
-                  variante="secundario"
-                  accion={() => avanzarRuta(-1)}
-                  deshabilitado={rutaManual.paso === 0}
-                />
-                <BotonRuta
-                  texto="Siguiente"
-                  variante="primario"
-                  accion={() => avanzarRuta(1)}
-                  deshabilitado={rutaManual.paso === rutaManual.tramos.length - 1}
-                />
-              </View>
-              <Boton titulo="Finalizar ruta" variante="texto" compacto anchoCompleto onPress={finalizarRuta} />
-            </Tarjeta>
+            </PanelRecorrido>
           </Aparecer>
         ) : datosTarjeta ? (
-          <Aparecer id={datosTarjeta.lugar?.id ?? zonaSeleccionadaId ?? undefined}>
-            <Tarjeta variante="clay" alta padding={espacio.sm} style={s.tarjeta}>
+          <Aparecer id={datosTarjeta.lugar?.id ?? zonaSeleccionadaId ?? undefined} distancia={compacta ? espacio.xs : undefined}>
+            <PanelRecorrido
+              compacto={compacta}
+              limite={limiteTarjeta}
+              acciones={accionesZona}
+              umbralPie={accionesZonaEnDosFilas ? 156 : 116}
+              priorizarAcciones
+            >
               <View style={s.tarjetaFila}>
                 {mostrarFotoReal && datosTarjeta.fotoPortadaUrl ? (
                   <ImagenConFondo
                     uri={datosTarjeta.fotoPortadaUrl}
                     radio={radios.m}
                     iconoVacio={datosTarjeta.iconoRespaldo as NombreIcono}
-                    style={s.foto}
+                    style={[s.foto, compacta && s.fotoCompacta]}
                   />
                 ) : (
                   // Sin foto: ícono blanco sobre el color de la categoría (el color es gráfico, no texto).
-                  <View style={[s.foto, s.sinFoto]}>
+                  <View style={[s.foto, compacta && s.fotoCompacta, s.sinFoto]}>
                     <View style={[s.iconoCategoria, { backgroundColor: datosTarjeta.colorCategoria }]}>
                       <MaterialCommunityIcons
                         name={datosTarjeta.iconoRespaldo as NombreIcono}
@@ -665,10 +732,10 @@ export default function Recorrido3D() {
                 )}
 
                 <View style={s.tarjetaTextos}>
-                  <Text style={[tipografia.subtitulo, s.texto]} numberOfLines={2}>
+                  <Text style={[estiloTituloTarjeta, s.texto]} numberOfLines={compacta ? undefined : 2}>
                     {datosTarjeta.titulo}
                   </Text>
-                  <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
+                  <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={compacta ? undefined : 1}>
                     {[datosTarjeta.ubicacion, datosTarjeta.categoriaNombre].filter(Boolean).join(' · ')}
                   </Text>
                   <View style={s.filaDato}>
@@ -696,7 +763,7 @@ export default function Recorrido3D() {
                 />
               </View>
 
-              <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={3}>
+              <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={compacta ? undefined : 3}>
                 {datosTarjeta.descripcion}
               </Text>
 
@@ -708,46 +775,7 @@ export default function Recorrido3D() {
                   No hay un lugar publicado disponible para esta zona.
                 </Text>
               )}
-
-              <View style={s.botones}>
-                {zonaTarjeta && (
-                  <Boton
-                    titulo="Entrar"
-                    variante="secundario"
-                    icono="eye-outline"
-                    compacto
-                    style={s.boton}
-                    onPress={() => {
-                      setRecorridoActivo(false);
-                      setNivelActivo(zonaTarjeta.nivel);
-                      setModoInterior(true);
-                      enviarComando({
-                        tipo: 'enfocar',
-                        zonaId: zonaTarjeta.id,
-                        nivel: zonaTarjeta.nivel,
-                        interior: true,
-                      });
-                    }}
-                  />
-                )}
-                <Boton
-                  titulo="Ver ficha"
-                  variante="secundario"
-                  compacto
-                  deshabilitado={!idDestino}
-                  style={s.boton}
-                  onPress={() => abrirLugar('/(app)/lugar/[id]')}
-                />
-                <Boton
-                  titulo="Ver en AR"
-                  variante="ar"
-                  compacto
-                  deshabilitado={!idDestino}
-                  style={s.boton}
-                  onPress={() => abrirLugar('/(app)/ar/[id]')}
-                />
-              </View>
-            </Tarjeta>
+            </PanelRecorrido>
           </Aparecer>
         ) : !recorridoActivo ? (
           <AvisoFlotante
@@ -763,6 +791,7 @@ export default function Recorrido3D() {
 
       {buscadorRuta && (
         <BuscadorRuta
+          compacto={compacta}
           opciones={opcionesRuta}
           origen={origenRuta}
           destino={destinoRuta}
@@ -785,17 +814,20 @@ function BotonRuta({
   accion,
   variante = 'secundario',
   deshabilitado = false,
+  compacto = false,
 }: {
   texto: string;
   accion: () => void;
   variante?: 'primario' | 'secundario';
   deshabilitado?: boolean;
+  compacto?: boolean;
 }) {
   return (
     <Boton
       titulo={texto}
       variante={variante}
       compacto
+      estrecho={compacto}
       deshabilitado={deshabilitado}
       onPress={accion}
       style={s.boton}
@@ -803,9 +835,36 @@ function BotonRuta({
   );
 }
 
+function PanelRecorrido({ children, acciones, limite, compacto, umbralPie, priorizarAcciones = false }: {
+  children: ReactNode;
+  acciones: ReactNode;
+  limite: number;
+  compacto: boolean;
+  umbralPie: number;
+  priorizarAcciones?: boolean;
+}) {
+  const pieFijo = limite >= umbralPie;
+  return (
+    <Tarjeta variante="clay" alta padding={compacto ? espacio.s : espacio.sm} style={[s.tarjeta, { maxHeight: limite }]}>
+      <ScrollView
+        style={s.contenidoPanel}
+        contentContainerStyle={[s.detallesPanel, compacto && s.detallesPanelCompacto]}
+        bounces={false}
+        nestedScrollEnabled
+      >
+        {!pieFijo && priorizarAcciones && acciones}
+        {children}
+        {!pieFijo && !priorizarAcciones && acciones}
+      </ScrollView>
+      {pieFijo && acciones}
+    </Tarjeta>
+  );
+}
+
 type CampoRuta = 'origen' | 'destino';
 
-function BuscadorRuta({ opciones, origen, destino, error, alElegir, alIniciar, alCerrar }: {
+function BuscadorRuta({ compacto, opciones, origen, destino, error, alElegir, alIniciar, alCerrar }: {
+  compacto: boolean;
   opciones: OpcionRuta[];
   origen?: OpcionRuta;
   destino?: OpcionRuta;
@@ -814,6 +873,8 @@ function BuscadorRuta({ opciones, origen, destino, error, alElegir, alIniciar, a
   alIniciar: () => void;
   alCerrar: () => void;
 }) {
+  const { top, bottom, left, right } = useSafeAreaInsets();
+  const margen = compacto ? espacio.sm : MARGEN_PANTALLA;
   const [campo, setCampo] = useState<CampoRuta>('destino');
   const [consulta, setConsulta] = useState('');
   const palabras = normalizarTextoZona(consulta).split(' ');
@@ -821,8 +882,16 @@ function BuscadorRuta({ opciones, origen, destino, error, alElegir, alIniciar, a
 
   return (
     <Modal transparent animationType="fade" onRequestClose={alCerrar}>
-      <KeyboardAvoidingView style={s.fondoBuscador} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <Tarjeta variante="clay" alta padding={espacio.m} style={s.panelBuscador}>
+      <KeyboardAvoidingView
+        style={[s.fondoBuscador, {
+          paddingTop: top + margen,
+          paddingBottom: bottom + margen,
+          paddingLeft: left + margen,
+          paddingRight: right + margen,
+        }]}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <Tarjeta variante="clay" alta padding={compacto ? espacio.sm : espacio.m} style={[s.panelBuscador, compacto && s.panelBuscadorCompacto]}>
           <View style={s.filaBuscador} accessibilityViewIsModal>
             <Text accessibilityRole="header" style={[tipografia.subtitulo, s.texto, s.flexible]}>
               ¿A dónde quieres ir?
@@ -896,6 +965,7 @@ function BuscadorRuta({ opciones, origen, destino, error, alElegir, alIniciar, a
             titulo="Iniciar ruta"
             icono="routes"
             anchoCompleto
+            estrecho={compacto}
             deshabilitado={!origen?.nodoId || !destino?.nodoId}
             onPress={alIniciar}
           />
@@ -920,6 +990,7 @@ const s = StyleSheet.create({
     gap: espacio.xs,
     zIndex: zIndex.controles,
   },
+  capaSuperiorCompacta: { top: espacio.xs, gap: espacio.xxs },
   filaScroll: { flexGrow: 0 },
   filaChips: {
     paddingHorizontal: MARGEN_PANTALLA,
@@ -927,7 +998,8 @@ const s = StyleSheet.create({
     gap: espacio.s,
     alignItems: 'center',
   },
-  avisoError: { marginHorizontal: MARGEN_PANTALLA },
+  filaChipsCompacta: { gap: espacio.xs },
+  limiteAviso: { flexGrow: 0 },
 
   // `bottom` sale de useEspacioDock en el render.
   inferior: {
@@ -938,6 +1010,7 @@ const s = StyleSheet.create({
     gap: espacio.s,
     zIndex: zIndex.tarjeta,
   },
+  inferiorCompacto: { gap: espacio.xs },
   bannerGuia: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -948,9 +1021,18 @@ const s = StyleSheet.create({
   textoSobreOscuro: { color: colores.textoSobreOscuro },
   textoSuaveSobreOscuro: { color: colores.textoSuaveSobreOscuro },
 
-  tarjeta: { gap: espacio.sm },
+  tarjeta: { gap: espacio.s },
+  contenidoPanel: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
+  detallesPanel: { gap: espacio.sm },
+  detallesPanelCompacto: { gap: espacio.xs },
+  tituloCompacto: { fontSize: 15, lineHeight: 20 },
+  piePanel: { flexShrink: 0, gap: espacio.xxs },
+  accionesZona: { gap: espacio.s, flexShrink: 0 },
+  filaAccionesZona: { flexDirection: 'row', gap: espacio.s },
+  botonZona: { flexGrow: 1, flexBasis: 0, minWidth: 0 },
   tarjetaFila: { flexDirection: 'row', gap: espacio.sm, alignItems: 'flex-start' },
   foto: { width: 72, height: 72, borderRadius: radios.m },
+  fotoCompacta: { width: 52, height: 52 },
   sinFoto: {
     alignItems: 'center',
     justifyContent: 'center',
@@ -974,10 +1056,10 @@ const s = StyleSheet.create({
   fondoBuscador: {
     flex: 1,
     justifyContent: 'center',
-    padding: MARGEN_PANTALLA,
     backgroundColor: colores.velo,
   },
   panelBuscador: { maxHeight: '90%', gap: espacio.sm },
+  panelBuscadorCompacto: { maxHeight: '100%', gap: espacio.xs },
   filaBuscador: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
   flexible: { flex: 1 },
   campoRuta: {

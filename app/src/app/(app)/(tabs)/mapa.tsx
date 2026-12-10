@@ -11,12 +11,14 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MapaCampus } from '@/componentes/MapaCampus';
+import { esPantallaCompacta } from '@/componentes/tema';
 import { urlComoLlegar } from '@/lib/campus';
 import { api } from '@/lib/supabase';
 import { useMovimientoReducido } from '@/ui/animaciones';
@@ -47,11 +49,22 @@ import {
 
 export default function Mapa() {
   const router = useRouter();
-  const { top } = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const { top, left, right } = useSafeAreaInsets();
   const { anclaSobreBarra } = useEspacioBarra();
+  const compacta = esPantallaCompacta(width, height);
+  const margen = compacta ? espacio.sm : MARGEN_PANTALLA;
+  const [altoMapa, setAltoMapa] = useState(0);
   // Debajo de los filtros y de los dos botones que dibuja MapaCampus (ubicación y satélite).
   const topControles3D =
     top + espacio.sm + alturas.chip + espacio.sm + 2 * (alturas.controlCompacto + espacio.s);
+  const limiteTarjeta = Math.max(0, Math.min(
+    height * 0.42,
+    (altoMapa || height) - anclaSobreBarra - top - alturas.chip - espacio.l,
+  ));
+  const margenDerechoTarjeta = height <= 420 && width > height
+    ? MARGEN_PANTALLA + alturas.controlCompacto + espacio.s
+    : right + margen;
   const params = useLocalSearchParams<{ lugar?: string; t?: string }>();
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -124,7 +137,7 @@ export default function Mapa() {
   }
 
   return (
-    <View style={s.pantalla}>
+    <View style={s.pantalla} onLayout={(e) => setAltoMapa(e.nativeEvent.layout.height)}>
       <MapaCampus
         lugares={lugaresConMarcador}
         colorDe={colorDe}
@@ -136,11 +149,12 @@ export default function Mapa() {
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        style={[s.filtros, { top: top + espacio.sm - FILTROS_AIRE }]}
-        contentContainerStyle={s.filtrosContenido}
+        style={[s.filtros, { top: top + espacio.sm - FILTROS_AIRE, left, right }]}
+        contentContainerStyle={[s.filtrosContenido, { paddingHorizontal: margen }]}
       >
         <Chip
           sobreMapa
+          compacto={compacta}
           texto="Todos"
           activo={categoriaId === null}
           onPress={() => elegirCategoria(null)}
@@ -149,6 +163,7 @@ export default function Mapa() {
           <Chip
             key={c.id}
             sobreMapa
+            compacto={compacta}
             texto={c.nombre}
             colorCategoria={c.color ?? colores.textoSuave}
             activo={categoriaId === c.id}
@@ -195,9 +210,15 @@ export default function Mapa() {
       )}
 
       {seleccionado && (
-        <EntradaTarjeta style={[s.tarjetaAncla, { bottom: anclaSobreBarra }]}>
+        <EntradaTarjeta style={[s.tarjetaAncla, {
+          bottom: anclaSobreBarra,
+          left: left + margen,
+          right: margenDerechoTarjeta,
+        }]}>
           <TarjetaLugar
             lugar={seleccionado}
+            compacta={compacta}
+            limite={limiteTarjeta}
             categoria={nombreCategoria.get(seleccionado.categoria_id ?? -1) ?? null}
             color={colorDe(seleccionado)}
             tieneMarcador={seleccionadoTieneMarcador}
@@ -262,6 +283,8 @@ function EntradaTarjeta({ children, style }: { children: ReactNode; style: Style
 
 function TarjetaLugar({
   lugar,
+  compacta,
+  limite,
   categoria,
   color,
   tieneMarcador,
@@ -270,6 +293,8 @@ function TarjetaLugar({
   onAbrirAR,
 }: {
   lugar: Lugar;
+  compacta: boolean;
+  limite: number;
   categoria: string | null;
   color: string;
   tieneMarcador: boolean;
@@ -280,57 +305,64 @@ function TarjetaLugar({
   const ubicacion = [lugar.edificio, lugar.piso].filter(Boolean).join(' · ');
 
   return (
-    <Tarjeta variante="clay" alta padding={espacio.sm} style={s.tarjeta}>
-      <View style={s.tarjetaFila}>
-        <ImagenConFondo
-          uri={lugar.foto_portada_url}
-          radio={radios.m}
-          style={s.foto}
-          iconoVacio="image-outline"
-        />
-        <View style={s.tarjetaTextos}>
-          <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
-            {lugar.nombre}
-          </Text>
-          {categoria && (
-            <View style={s.filaCategoria}>
-              <Teselado color={color} tamano={14} />
-              <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
-                {categoria}
-              </Text>
-            </View>
-          )}
-          {ubicacion !== '' && (
-            <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
-              {ubicacion}
-            </Text>
-          )}
-          {!lugar.publicado && <Insignia variante="borrador" texto="Borrador" />}
-        </View>
-        <BotonIcono icono="close" etiqueta="Cerrar" variante="plano" onPress={onCerrar} />
-      </View>
-
-      <View style={s.acciones}>
-        <Boton titulo="Ver detalle" variante="primario" compacto onPress={onAbrir} style={s.accion} />
-        {lugar.modelo_url && (
-          <Boton titulo="Ver en AR" variante="ar" compacto onPress={onAbrirAR} style={s.accion} />
-        )}
-        {tieneMarcador && (
-          <Boton
-            titulo="Cómo llegar"
-            variante="secundario"
-            icono="walk"
-            compacto
-            onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
-            style={s.accion}
+    <Tarjeta variante="clay" alta padding={0} style={{ maxHeight: limite }}>
+      <ScrollView
+        style={s.desplazamiento}
+        nestedScrollEnabled
+        contentContainerStyle={[s.tarjeta, compacta && s.tarjetaCompacta]}
+      >
+        <View style={s.tarjetaFila}>
+          <ImagenConFondo
+            uri={lugar.foto_portada_url}
+            radio={radios.m}
+            style={[s.foto, compacta && s.fotoCompacta]}
+            iconoVacio="image-outline"
           />
+          <View style={s.tarjetaTextos}>
+            <Text style={[tipografia.subtitulo, s.nombre]} numberOfLines={2}>
+              {lugar.nombre}
+            </Text>
+            {categoria && (
+              <View style={s.filaCategoria}>
+                <Teselado color={color} tamano={14} />
+                <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
+                  {categoria}
+                </Text>
+              </View>
+            )}
+            {ubicacion !== '' && (
+              <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
+                {ubicacion}
+              </Text>
+            )}
+            {!lugar.publicado && <Insignia variante="borrador" texto="Borrador" />}
+          </View>
+          <BotonIcono icono="close" etiqueta="Cerrar" variante="plano" onPress={onCerrar} />
+        </View>
+
+        <View style={s.acciones}>
+          <Boton titulo="Ver detalle" variante="primario" compacto estrecho={compacta} onPress={onAbrir} style={s.accion} />
+          {lugar.modelo_url && (
+            <Boton titulo="Ver en AR" variante="ar" compacto estrecho={compacta} onPress={onAbrirAR} style={s.accion} />
+          )}
+          {tieneMarcador && (
+            <Boton
+              titulo="Cómo llegar"
+              variante="secundario"
+              icono="walk"
+              compacto
+              estrecho={compacta}
+              onPress={() => void Linking.openURL(urlComoLlegar(lugar))}
+              style={s.accion}
+            />
+          )}
+        </View>
+        {!tieneMarcador && (
+          <Text style={[tipografia.cuerpoChico, s.suave]}>
+            Este lugar aún no tiene coordenadas en el mapa.
+          </Text>
         )}
-      </View>
-      {!tieneMarcador && (
-        <Text style={[tipografia.cuerpoChico, s.suave]}>
-          Este lugar aún no tiene coordenadas en el mapa.
-        </Text>
-      )}
+      </ScrollView>
     </Tarjeta>
   );
 }
@@ -344,7 +376,6 @@ const s = StyleSheet.create({
   pantalla: { flex: 1, backgroundColor: colores.fondo },
   filtros: { position: 'absolute', left: 0, right: 0, flexGrow: 0, zIndex: zIndex.controles },
   filtrosContenido: {
-    paddingHorizontal: MARGEN_PANTALLA,
     paddingVertical: FILTROS_AIRE,
     gap: espacio.s,
     alignItems: 'center',
@@ -366,13 +397,14 @@ const s = StyleSheet.create({
   avisoError: { padding: 0 },
   tarjetaAncla: {
     position: 'absolute',
-    left: MARGEN_PANTALLA,
-    right: MARGEN_PANTALLA,
     zIndex: zIndex.tarjeta,
   },
-  tarjeta: { gap: espacio.sm },
+  desplazamiento: { flexGrow: 0, flexShrink: 1 },
+  tarjeta: { gap: espacio.sm, padding: espacio.sm },
+  tarjetaCompacta: { gap: espacio.s },
   tarjetaFila: { flexDirection: 'row', gap: espacio.sm, alignItems: 'flex-start' },
   foto: { width: 72, height: 72 },
+  fotoCompacta: { width: 52, height: 52 },
   tarjetaTextos: { flex: 1, gap: espacio.xs },
   nombre: { color: colores.texto },
   filaCategoria: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },

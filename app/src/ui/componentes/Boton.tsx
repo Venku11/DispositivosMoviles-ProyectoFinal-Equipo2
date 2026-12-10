@@ -23,6 +23,7 @@ export type BotonProps = {
   deshabilitado?: boolean;
   // 48 dp en lugar de 52. Por omisión solo la variante `claro` es compacta.
   compacto?: boolean;
+  estrecho?: boolean;
   anchoCompleto?: boolean;
   accessibilityLabel?: string;
   accessibilityHint?: string;
@@ -89,6 +90,7 @@ export function Boton({
   cargando = false,
   deshabilitado = false,
   compacto,
+  estrecho = false,
   anchoCompleto = false,
   accessibilityLabel,
   accessibilityHint,
@@ -125,8 +127,8 @@ export function Boton({
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
-        gap: espacio.s,
-        paddingHorizontal: esTexto ? espacio.m : espacio.l,
+        gap: estrecho ? espacio.xs : espacio.s,
+        paddingHorizontal: estrecho ? espacio.sm : esTexto ? espacio.m : espacio.l,
       }}
     >
       {cargando ? (
@@ -137,7 +139,7 @@ export function Boton({
             <MaterialCommunityIcons name={iconoFinal} size={20} color={aspecto.texto} />
           ) : null}
           <Text
-            style={[tipografia.boton, { color: aspecto.texto, textAlign: 'center' }]}
+            style={[tipografia.boton, { color: aspecto.texto, textAlign: 'center', flexShrink: 1 }]}
             maxFontSizeMultiplier={escalaFuenteMax.control}
           >
             {titulo}

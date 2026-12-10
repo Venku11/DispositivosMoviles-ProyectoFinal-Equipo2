@@ -10,8 +10,10 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Stack, useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, BackHandler, Linking, Platform, StyleSheet, Text, View } from 'react-native';
+import { Alert, BackHandler, Linking, Platform, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { WebView, type WebViewMessageEvent } from 'react-native-webview';
+import { esPantallaCompacta } from '@/componentes/tema';
 import { generarHtmlVisorAR3D } from '@/lib/escena3dHtml';
 import { api } from '@/lib/supabase';
 import { useLugarEnTiempoReal } from '@/lib/useLugarEnTiempoReal';
@@ -49,6 +51,17 @@ export default function PantallaAR() {
   const router = useRouter();
   const enFoco = useIsFocused();
   const dock = useEspacioDock();
+  const { width, height } = useWindowDimensions();
+  const { left, right } = useSafeAreaInsets();
+  const compacta = esPantallaCompacta(width, height);
+  const margen = compacta ? espacio.sm : MARGEN_PANTALLA;
+  const [altoVisor, setAltoVisor] = useState(0);
+  const [altoControles, setAltoControles] = useState<number>(alturas.chip);
+  const limiteFicha = Math.max(0, Math.min(
+    height * 0.42,
+    (altoVisor || height) - dock - altoControles - espacio.l,
+  ));
+  const accionesFijas = limiteFicha >= 136;
 
   const { lugar, error, reintentar } = useLugarEnTiempoReal(id);
   const [fichaVisible, setFichaVisible] = useState(true);
@@ -151,6 +164,27 @@ export default function PantallaAR() {
   const descripcion = lugar?.descripcion?.trim() ?? '';
   const descripcionEsLarga = descripcion.length > LARGO_DESCRIPCION_CORTA;
   const [descripcionLarga, setDescripcionLarga] = useState(false);
+  const acciones = (
+    <View style={s.acciones}>
+      <Boton
+        titulo="Campus 3D"
+        variante="claro"
+        icono="domain"
+        compacto
+        estrecho={compacta}
+        onPress={irACampus3D}
+        style={s.accion}
+      />
+      <Boton
+        titulo="Volver al lugar"
+        variante="claro"
+        compacto
+        estrecho={compacta}
+        onPress={volverAlLugar}
+        style={s.accion}
+      />
+    </View>
+  );
 
   let contenido;
   if (error && lugar === undefined) {
@@ -176,7 +210,7 @@ export default function PantallaAR() {
     );
   } else {
     contenido = (
-      <View style={s.visor}>
+      <View style={s.visor} onLayout={(e) => setAltoVisor(e.nativeEvent.layout.height)}>
         <WebView
           source={{ html: htmlVisor }}
           style={s.webview}
@@ -187,11 +221,12 @@ export default function PantallaAR() {
           onMessage={alRecibirMensaje}
         />
 
-        <View style={[s.inferior, { bottom: dock }]} pointerEvents="box-none">
+        <View style={[s.inferior, { bottom: dock, left: left + margen, right: right + margen }]} pointerEvents="box-none">
           {/* Controles del visor: chips de cristal oscuro, como la ficha. */}
-          <View style={s.controles}>
+          <View style={s.controles} onLayout={(e) => setAltoControles(e.nativeEvent.layout.height)}>
             {lugar.modelo_url ? (
               <ChipVisor
+                compacto={compacta}
                 icono="cube-outline"
                 texto={usarRespaldo3D ? 'Usar modelo .glb' : 'Plan B 3D'}
                 etiqueta={usarRespaldo3D ? 'Usar el modelo 3D del lugar' : 'Usar la vista 3D de respaldo'}
@@ -199,6 +234,7 @@ export default function PantallaAR() {
               />
             ) : null}
             <ChipVisor
+              compacto={compacta}
               icono={fichaVisible ? 'chevron-down' : 'information-outline'}
               texto={fichaVisible ? 'Ocultar ficha' : 'Mostrar ficha'}
               etiqueta={fichaVisible ? 'Ocultar la ficha' : 'Mostrar la ficha'}
@@ -208,96 +244,83 @@ export default function PantallaAR() {
 
           {fichaVisible && (
             <Aparecer>
-              <Cristal tono="oscuro" radio={radios.l} style={s.ficha}>
-                <View style={s.fichaEncabezado}>
-                  <Text style={[tipografia.encabezado, s.fichaNombre]} numberOfLines={2}>
-                    {lugar.nombre}
-                  </Text>
-                  {tieneModelo ? (
-                    <Insignia variante="ar" texto="AR" icono="cube-scan" />
-                  ) : null}
-                </View>
-
-                {lugar.categoria && (
-                  <View style={s.fila}>
-                    <Teselado color={lugar.categoria.color} tamano={14} />
-                    <Text style={[tipografia.cuerpoChico, s.suave]}>{lugar.categoria.nombre}</Text>
-                  </View>
-                )}
-
-                {ubicacion !== '' && (
-                  <View style={s.fila}>
-                    <MaterialCommunityIcons
-                      name="map-marker-outline"
-                      size={16}
-                      color={colores.textoSuaveSobreOscuro}
-                    />
-                    <Text style={[tipografia.cuerpoChico, s.suave]} numberOfLines={1}>
-                      {ubicacion}
+              <Cristal tono="oscuro" radio={radios.l} style={[s.ficha, compacta && s.fichaCompacta, { maxHeight: limiteFicha }]}>
+                <ScrollView style={s.desplazamiento} contentContainerStyle={s.fichaContenido} nestedScrollEnabled>
+                  <View style={s.fichaEncabezado}>
+                    <Text style={[compacta ? tipografia.subtitulo : tipografia.encabezado, s.fichaNombre]}>
+                      {lugar.nombre}
                     </Text>
+                    {tieneModelo ? (
+                      <Insignia variante="ar" texto="AR" icono="cube-scan" />
+                    ) : null}
                   </View>
-                )}
 
-                {!tieneModelo && (
-                  <View style={s.fila}>
-                    <MaterialCommunityIcons
-                      name="cube-outline"
-                      size={16}
-                      color={colores.textoSuaveSobreOscuro}
-                    />
-                    <Text style={[tipografia.cuerpoChico, s.suave]}>Vista 3D representativa</Text>
-                  </View>
-                )}
+                  {lugar.categoria && (
+                    <View style={s.fila}>
+                      <Teselado color={lugar.categoria.color} tamano={14} />
+                      <Text style={[tipografia.cuerpoChico, s.suave]}>{lugar.categoria.nombre}</Text>
+                    </View>
+                  )}
 
-                {descripcion !== '' ? (
-                  <View>
-                    <Text
-                      style={[tipografia.cuerpoChico, s.descripcion]}
-                      numberOfLines={descripcionLarga || !descripcionEsLarga ? undefined : 3}
-                    >
-                      {descripcion}
-                    </Text>
-                    {descripcionEsLarga && (
-                      <Presionable
-                        onPress={() => setDescripcionLarga((v) => !v)}
-                        conOnda
-                        accessibilityRole="button"
-                        accessibilityLabel={descripcionLarga ? 'Ver menos' : 'Ver más'}
-                        style={s.verMas}
-                        estiloInterior={s.verMasInterior}
+                  {ubicacion !== '' && (
+                    <View style={s.fila}>
+                      <MaterialCommunityIcons
+                        name="map-marker-outline"
+                        size={16}
+                        color={colores.textoSuaveSobreOscuro}
+                      />
+                      <Text style={[tipografia.cuerpoChico, s.suave]}>
+                        {ubicacion}
+                      </Text>
+                    </View>
+                  )}
+
+                  {!tieneModelo && (
+                    <View style={s.fila}>
+                      <MaterialCommunityIcons
+                        name="cube-outline"
+                        size={16}
+                        color={colores.textoSuaveSobreOscuro}
+                      />
+                      <Text style={[tipografia.cuerpoChico, s.suave]}>Vista 3D representativa</Text>
+                    </View>
+                  )}
+
+                  {descripcion !== '' ? (
+                    <View>
+                      <Text
+                        style={[tipografia.cuerpoChico, s.descripcion]}
+                        numberOfLines={descripcionLarga || !descripcionEsLarga ? undefined : 3}
                       >
-                        <Text
-                          style={[tipografia.etiqueta, s.verMasTexto]}
-                          maxFontSizeMultiplier={escalaFuenteMax.control}
+                        {descripcion}
+                      </Text>
+                      {descripcionEsLarga && (
+                        <Presionable
+                          onPress={() => setDescripcionLarga((v) => !v)}
+                          conOnda
+                          accessibilityRole="button"
+                          accessibilityLabel={descripcionLarga ? 'Ver menos' : 'Ver más'}
+                          style={s.verMas}
+                          estiloInterior={s.verMasInterior}
                         >
-                          {descripcionLarga ? 'Ver menos' : 'Ver más'}
-                        </Text>
-                      </Presionable>
-                    )}
-                  </View>
-                ) : (
-                  <Text style={[tipografia.cuerpoChico, s.descripcion]}>
-                    Explora este punto del campus UPIIT girando el modelo 3D con un dedo.
-                  </Text>
-                )}
+                          <Text
+                            style={[tipografia.etiqueta, s.verMasTexto]}
+                            maxFontSizeMultiplier={escalaFuenteMax.control}
+                          >
+                            {descripcionLarga ? 'Ver menos' : 'Ver más'}
+                          </Text>
+                        </Presionable>
+                      )}
+                    </View>
+                  ) : (
+                    <Text style={[tipografia.cuerpoChico, s.descripcion]}>
+                      Explora este punto del campus UPIIT girando el modelo 3D con un dedo.
+                    </Text>
+                  )}
 
-                <View style={s.acciones}>
-                  <Boton
-                    titulo="Campus 3D"
-                    variante="claro"
-                    icono="domain"
-                    compacto
-                    onPress={irACampus3D}
-                    style={s.accion}
-                  />
-                  <Boton
-                    titulo="Volver al lugar"
-                    variante="claro"
-                    compacto
-                    onPress={volverAlLugar}
-                    style={s.accion}
-                  />
-                </View>
+                  {!accionesFijas && acciones}
+                </ScrollView>
+                {accionesFijas && acciones}
               </Cristal>
             </Aparecer>
           )}
@@ -316,11 +339,13 @@ export default function PantallaAR() {
 
 // Chip de 40 dp (más 4 dp de zona táctil arriba y abajo) en cristal oscuro sobre el modelo.
 function ChipVisor({
+  compacto,
   icono,
   texto,
   etiqueta,
   onPress,
 }: {
+  compacto: boolean;
   icono: NombreIcono;
   texto: string;
   etiqueta: string;
@@ -333,10 +358,10 @@ function ChipVisor({
       accessibilityRole="button"
       accessibilityLabel={etiqueta}
       style={[cristalOscuro, s.chip]}
-      estiloInterior={s.chipInterior}
+      estiloInterior={[s.chipInterior, compacto && s.chipInteriorCompacto]}
     >
       <MaterialCommunityIcons name={icono} size={18} color={colores.textoSobreOscuro} />
-      <Text style={[tipografia.etiqueta, s.chipTexto]} maxFontSizeMultiplier={escalaFuenteMax.control}>
+      <Text style={[compacto ? tipografia.etiquetaChica : tipografia.etiqueta, s.chipTexto]} maxFontSizeMultiplier={escalaFuenteMax.control}>
         {texto}
       </Text>
     </Presionable>
@@ -356,14 +381,11 @@ const s = StyleSheet.create({
   // `bottom` sale de useEspacioDock en el render.
   inferior: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    paddingHorizontal: MARGEN_PANTALLA,
     gap: espacio.s,
     zIndex: zIndex.panel,
   },
   controles: { flexDirection: 'row', justifyContent: 'flex-end', flexWrap: 'wrap', gap: espacio.s },
-  chip: { borderRadius: radios.pill },
+  chip: { borderRadius: radios.pill, maxWidth: '100%' },
   chipInterior: {
     minHeight: alturas.chip,
     flexDirection: 'row',
@@ -372,8 +394,12 @@ const s = StyleSheet.create({
     paddingHorizontal: espacio.m,
     borderRadius: radios.pill,
   },
-  chipTexto: { color: colores.textoSobreOscuro },
+  chipInteriorCompacto: { paddingHorizontal: espacio.sm },
+  chipTexto: { color: colores.textoSobreOscuro, flexShrink: 1 },
   ficha: { padding: espacio.m, gap: espacio.xs },
+  fichaCompacta: { padding: espacio.sm },
+  fichaContenido: { gap: espacio.xs },
+  desplazamiento: { flexShrink: 1, flexGrow: 0 },
   fichaEncabezado: { flexDirection: 'row', alignItems: 'flex-start', gap: espacio.s },
   fichaNombre: { flex: 1, color: colores.textoSobreOscuro },
   fila: { flexDirection: 'row', alignItems: 'center', gap: espacio.s },
@@ -387,5 +413,5 @@ const s = StyleSheet.create({
   },
   verMasTexto: { color: colores.textoSobreOscuro, textDecorationLine: 'underline' },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s, marginTop: espacio.s },
-  accion: { flexGrow: 1, flexBasis: 0, minWidth: 130 },
+  accion: { flexGrow: 1, flexBasis: 0, minWidth: 120 },
 });
