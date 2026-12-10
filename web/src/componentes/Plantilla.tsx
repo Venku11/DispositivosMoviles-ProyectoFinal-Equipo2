@@ -11,6 +11,7 @@ export function Plantilla() {
     { a: '/', texto: 'Inicio', visible: true },
     { a: '/lugares', texto: 'Lugares', visible: puede.editarContenido(perfil) },
     { a: '/eventos', texto: 'Eventos', visible: puede.editarContenido(perfil) },
+    { a: '/codigos-qr', texto: 'Códigos QR', visible: puede.editarContenido(perfil) },
     { a: '/estadisticas', texto: 'Estadísticas', visible: puede.verEstadisticas(perfil) },
     { a: '/usuarios', texto: 'Usuarios', visible: puede.gestionarUsuarios(perfil) },
   ];

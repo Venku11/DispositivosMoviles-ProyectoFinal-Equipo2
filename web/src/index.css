@@ -218,3 +218,115 @@ code { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-siz
 .medios-galeria li { border: 1px solid var(--borde); border-radius: var(--radio); overflow: hidden; background: var(--fondo); }
 .medios-galeria img { display: block; width: 100%; height: 110px; object-fit: cover; }
 .medios-foto-acciones { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem; padding: 0.35rem 0.5rem; }
+
+/* ===== Códigos QR (Sprint 3) ===== */
+.qr-acciones { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 1rem; }
+.qr-nota { margin-top: 0.75rem; font-size: 0.9rem; }
+.qr-rejilla {
+  --qr-lado: 6cm;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+.qr-tarjeta { display: flex; flex-direction: column; align-items: center; gap: 0.4rem; text-align: center; }
+.qr-tarjeta:not(.qr-seleccionada) { opacity: 0.55; }
+.qr-tarjeta .qr-imagen { width: 160px; height: 160px; border-radius: 4px; }
+.qr-marcar { align-self: stretch; display: flex; align-items: center; gap: 0.4rem; font-weight: 600; font-size: 0.9rem; cursor: pointer; }
+.qr-marcar .insignia { margin-left: auto; font-size: 0.75rem; }
+.qr-nombre { font-size: 1.05rem; line-height: 1.25; }
+.qr-ubicacion { font-size: 0.85rem; }
+.qr-codigo { font-size: 0.85rem; color: var(--texto-suave); }
+.solo-imprimir { display: none; }
+.qr-ficha { display: flex; gap: 1.25rem; align-items: center; flex-wrap: wrap; }
+.qr-ficha .qr-imagen { width: 120px; height: 120px; flex-shrink: 0; }
+.qr-ficha div { display: flex; flex-direction: column; gap: 0.5rem; align-items: flex-start; flex: 1 1 260px; }
+.qr-ficha h2 { margin: 0; }
+
+/* ===== Estadísticas (Sprint 3) ===== */
+.estad-encabezado { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; flex-wrap: wrap; }
+.estad-actualizar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
+.estad-contenido { display: flex; flex-direction: column; gap: 1.25rem; transition: opacity 0.2s; }
+.estad-recargando { opacity: 0.6; }
+.estad-indicadores { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+.estad-indicador-valor { font-size: 2rem; font-weight: 700; color: var(--texto); line-height: 1.1; }
+.estad-subtitulo { margin: -0.5rem 0 1rem; font-size: 0.9rem; }
+.estad-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.25rem; }
+.estad-dos h2, .estad-titulo-con-accion h2 { margin-bottom: 0.75rem; }
+
+/* Lista de medidores: nombre, barra y cifra alineados */
+.estad-medidores { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.85rem; }
+.estad-medidores li { display: grid; grid-template-columns: minmax(7rem, 9rem) 1fr auto; align-items: center; gap: 0.75rem; }
+.estad-medidor-nombre { font-weight: 600; font-size: 0.95rem; }
+.estad-medidor-pista { display: block; height: 8px; border-radius: 999px; background: var(--primario-suave); overflow: hidden; min-width: 60px; }
+.estad-medidor-barra { display: block; height: 100%; border-radius: 999px; background: var(--primario); }
+.estad-medidor-cifra { font-variant-numeric: tabular-nums; font-weight: 600; white-space: nowrap; text-align: right; }
+@media (max-width: 520px) {
+  .estad-medidores li { grid-template-columns: 1fr auto; }
+  .estad-medidor-pista { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Selector de periodo: una sola fila encima de las gráficas que filtra */
+.estad-periodo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; }
+.estad-periodo > .suave { margin-right: 0.25rem; font-weight: 600; }
+.estad-periodo-boton {
+  font: inherit; font-weight: 600; font-size: 0.9rem;
+  padding: 0.45rem 0.85rem; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--borde); background: var(--superficie); color: var(--texto);
+}
+.estad-periodo-boton:hover { background: var(--fondo); }
+.estad-periodo-boton.activo { background: var(--primario); border-color: var(--primario); color: var(--primario-texto); }
+.estad-periodo-boton:focus-visible { outline: 3px solid color-mix(in srgb, var(--primario) 45%, transparent); outline-offset: 2px; }
+
+/* Gráfica de columnas */
+.estad-grafica { position: relative; width: 100%; min-height: 240px; }
+.estad-grafica svg { display: block; overflow: visible; }
+.estad-rejilla { stroke: var(--borde); stroke-width: 1; shape-rendering: crispEdges; }
+.estad-base { stroke: var(--texto-suave); stroke-width: 1; shape-rendering: crispEdges; }
+.estad-eje { fill: var(--texto-suave); font-size: 12px; font-variant-numeric: tabular-nums; }
+.estad-valor { fill: var(--texto); font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.estad-columna { fill: var(--primario); transition: opacity 0.15s; }
+.estad-columna.activa { opacity: 0.72; }
+.estad-zona { fill: transparent; cursor: default; outline: none; }
+.estad-zona:focus-visible { fill: color-mix(in srgb, var(--primario) 10%, transparent); }
+.estad-tooltip {
+  position: absolute; top: 0; transform: translate(-50%, -8px);
+  display: flex; flex-direction: column; gap: 0.1rem; min-width: 150px;
+  background: var(--superficie); border: 1px solid var(--borde); border-radius: 8px;
+  box-shadow: var(--sombra); padding: 0.5rem 0.75rem; font-size: 0.85rem; pointer-events: none;
+}
+.estad-tooltip strong { font-size: 1rem; }
+.estad-detalles { margin-top: 0.75rem; }
+.estad-detalles summary { cursor: pointer; color: var(--primario); font-weight: 600; padding: 0.25rem 0; }
+
+/* Tabla de lugares */
+.estad-titulo-con-accion { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
+.lugares-tabla .numero { text-align: right; font-variant-numeric: tabular-nums; }
+.estad-celda-secundaria { display: block; color: var(--texto-suave); font-size: 0.85rem; }
+.estad-barra-celda { display: grid; grid-template-columns: minmax(80px, 1fr) 3.5rem; align-items: center; gap: 0.6rem; min-width: 160px; }
+@media (max-width: 640px) { .estad-ocultar-movil { display: none; } }
+
+/* ===== Impresión (Sprint 3): solo las tarjetas QR seleccionadas ===== */
+@media print {
+  :root {
+    --primario: #742143; --primario-suave: #f4e8ed; --fondo: #ffffff; --superficie: #ffffff;
+    --texto: #000000; --texto-suave: #444444; --borde: #999999;
+    color-scheme: light;
+  }
+  @page { size: letter; margin: 12mm; }
+  body { background: #ffffff; }
+  .lateral, .no-imprimir { display: none !important; }
+  .solo-imprimir { display: block; }
+  .plantilla { display: block; min-height: 0; }
+  .contenido { padding: 0; max-width: none; }
+  .qr-rejilla { grid-template-columns: repeat(auto-fill, minmax(calc(var(--qr-lado) + 1.5cm), 1fr)); gap: 6mm; }
+  .qr-tarjeta { break-inside: avoid; box-shadow: none; border: 1px dashed #999999; opacity: 1; padding: 5mm; }
+  .qr-tarjeta:not(.qr-seleccionada) { display: none; }
+  .qr-tarjeta .qr-imagen { width: var(--qr-lado); height: var(--qr-lado); }
+  .qr-marca { font-size: 9pt; color: #742143; font-weight: 700; letter-spacing: 0.03em; }
+  .qr-nombre { font-size: 13pt; }
+  .qr-instruccion { font-size: 9pt; }
+  .qr-codigo { font-size: 8pt; color: #444444; }
+}

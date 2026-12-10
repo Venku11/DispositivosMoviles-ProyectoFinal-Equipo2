@@ -31,7 +31,27 @@
         {
           "color": "#742143"
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "La Guía UPIIT usa la cámara para leer los códigos QR de los lugares del campus.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "La Guía UPIIT usa tu ubicación para mostrarte dónde estás dentro del campus."
+        }
+      ],
+      [
+        "react-native-maps",
+        {
+          "androidGoogleMapsApiKey": "PEGA_AQUI_LA_CLAVE_DE_GOOGLE_MAPS"
+        }
+      ],
+      "expo-status-bar"
     ],
     "scheme": "guiacampus",
     "experiments": {

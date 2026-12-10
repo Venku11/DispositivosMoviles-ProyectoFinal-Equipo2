@@ -9,7 +9,8 @@ import { LugarFormulario } from './paginas/LugarFormulario';
 import { Eventos } from './paginas/Eventos';
 import { EventoFormulario } from './paginas/EventoFormulario';
 import { Usuarios } from './paginas/Usuarios';
-import { Pendiente } from './paginas/Pendiente';
+import { CodigosQR } from './paginas/CodigosQR';
+import { Estadisticas } from './paginas/Estadisticas';
 import { Restablecer } from './paginas/Restablecer';
 import { SinAcceso } from './paginas/SinAcceso';
 
@@ -30,19 +31,12 @@ export default function App() {
             <Route path="eventos" element={<Eventos />} />
             <Route path="eventos/nuevo" element={<EventoFormulario />} />
             <Route path="eventos/:id" element={<EventoFormulario />} />
+            <Route path="codigos-qr" element={<CodigosQR />} />
             <Route
               path="estadisticas"
               element={
                 <RequiereAdmin>
-                  <Pendiente
-                    titulo="Estadísticas"
-                    sprint="Sprint 3"
-                    funciones={[
-                      'api.estadisticas.resumen()',
-                      'api.estadisticas.lugares(desde?, hasta?)  // más visitados',
-                      'api.estadisticas.porDia(30)',
-                    ]}
-                  />
+                  <Estadisticas />
                 </RequiereAdmin>
               }
             />

@@ -146,12 +146,12 @@ if (!resultado.canceled) {
 ### Escaneo de QR (Sprint 3)
 
 ```ts
-// onBarcodeScanned de expo-camera
+// onBarcodeScanned de expo-camera (versión completa en app/src/app/(app)/(tabs)/escanear.tsx)
 async function alEscanear({ data }: { data: string }) {
   const lugar = await api.lugares.porCodigoQR(data);
   if (!lugar) return Alert.alert('Código no reconocido');
-  await api.visitas.registrar(lugar.id, 'qr');
-  router.push(`/lugar/${lugar.id}`);
+  // El detalle registra la visita con api.visitas.registrar(id, 'qr') al abrirse.
+  router.push({ pathname: '/lugar/[id]', params: { id: lugar.id, origen: 'qr' } });
 }
 ```
 
