@@ -13,6 +13,8 @@ export default function AppLayout() {
       }}
     >
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+      <Stack.Screen name="recorrido-3d" options={{ title: 'Recorrido 3D del Campus' }} />
+      <Stack.Screen name="ar/[id]" options={{ title: 'Realidad aumentada' }} />
     </Stack>
   );
 }

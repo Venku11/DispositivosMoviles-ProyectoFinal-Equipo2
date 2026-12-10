@@ -39,11 +39,6 @@ function armarImagenes(lugar: LugarDetalle): string[] {
   return urls.filter((u, i) => urls.indexOf(u) === i);
 }
 
-// PENDIENTE del Sprint 4: cuando exista su pantalla (ar/[id]), esta función navega hacia ella.
-function abrirAR() {
-  Alert.alert('Realidad aumentada', 'Esta función estará disponible pronto.');
-}
-
 export default function DetalleLugar() {
   const { id, origen } = useLocalSearchParams<{ id: string; origen?: string }>();
   const { width } = useWindowDimensions();
@@ -99,6 +94,11 @@ export default function DetalleLugar() {
     } finally {
       setGuardandoFavorito(false);
     }
+  }
+
+  // Abre la experiencia de Realidad Aumentada / Visor 3D del lugar.
+  function abrirAR() {
+    router.push({ pathname: '/ar/[id]', params: { id } });
   }
 
   // Regresa a las pestañas y abre el mapa con este lugar seleccionado.
@@ -256,7 +256,10 @@ export default function DetalleLugar() {
             ) : null}
 
             <View style={s.botones}>
-              {lugar.modelo_url ? <Boton titulo="Ver en AR" onPress={abrirAR} /> : null}
+              <Boton
+                titulo={lugar.modelo_url ? 'Ver en AR' : 'Ver en AR / 3D'}
+                onPress={abrirAR}
+              />
               <Boton titulo="Ver en el mapa" variante="texto" onPress={abrirMapa} />
             </View>
 

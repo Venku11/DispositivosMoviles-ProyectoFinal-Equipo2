@@ -115,6 +115,17 @@ export default function Mapa() {
         ))}
       </ScrollView>
 
+      {/* Botón flotante para abrir el recorrido 3D interactivo del campus */}
+      <Pressable
+        style={s.boton3D}
+        onPress={() => router.push('/recorrido-3d')}
+        accessibilityRole="button"
+        accessibilityLabel="Abrir Vista 3D del Campus"
+      >
+        <MaterialCommunityIcons name="cube-scan" size={18} color={colores.primarioTexto} />
+        <Text style={s.boton3DTexto}>Vista 3D del Campus</Text>
+      </Pressable>
+
       {lugares === null && !error && (
         <View style={s.aviso}>
           <ActivityIndicator color={colores.primario} />
@@ -267,6 +278,24 @@ const s = StyleSheet.create({
   chipPuntoActivo: { borderWidth: 1.5, borderColor: colores.primarioTexto },
   chipTexto: { color: colores.texto, fontWeight: '600' },
   chipTextoActivo: { color: colores.primarioTexto },
+  boton3D: {
+    position: 'absolute',
+    top: 72,
+    left: espacio.m,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: espacio.xs + 2,
+    backgroundColor: colores.primario,
+    borderRadius: 999,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    elevation: 4,
+    shadowColor: '#000000',
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    shadowOffset: { width: 0, height: 2 },
+  },
+  boton3DTexto: { color: colores.primarioTexto, fontWeight: '700', fontSize: 13 },
   // bottom: 112 deja libre el espacio de la barra de pestañas flotante.
   aviso: {
     position: 'absolute',
