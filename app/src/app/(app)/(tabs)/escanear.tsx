@@ -1,9 +1,11 @@
-// Escáner de códigos QR (Sprint 3).
-// Lee el QR impreso de un lugar, lo busca con api.lugares.porCodigoQR y abre su detalle
-// con origen 'qr'. El detalle (lugar/[id].tsx) registra la visita con
-// api.visitas.registrar(id, 'qr'), igual que el catálogo y el mapa con su propio origen.
+// Escáner de códigos QR (Sprint 3) con ficha viva en realidad aumentada (Sprint 4).
+// - Cámara: al apuntar a un QR de la guía aparece encima del código una ficha con los datos del
+//   lugar (useFichaViva + CapaAR). La cámara registra la visita con origen 'ar' y ya no abre
+//   el detalle sola; desde la ficha se puede fijar, marcar favorito o abrir el detalle.
+// - Código escrito a mano: se busca con api.lugares.porCodigoQR y abre el detalle con origen 'qr'.
+//   El detalle (lugar/[id].tsx) registra la visita con api.visitas.registrar(id, 'qr').
 import { MaterialCommunityIcons } from '@expo/vector-icons';
-import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useFocusEffect, useIsFocused, useRouter } from 'expo-router';
 import { useCallback, useRef, useState, type ReactNode } from 'react';
 import {
@@ -17,12 +19,14 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { CapaAR } from '@/componentes/FichaAR';
 import { Boton, MensajeError } from '@/componentes/Formulario';
 import { colores, espacio, radio } from '@/componentes/tema';
+import { useFichaViva } from '@/componentes/useFichaViva';
 import { api } from '@/lib/supabase';
 
 // listo: la cámara busca códigos. buscando: consultando Supabase.
-// no-encontrado / error: se pausa la cámara hasta que la persona pulse "Escanear otro".
+// no-encontrado / error: (solo código manual) se pausa la cámara hasta que la persona pulse "Escanear otro".
 // abriendo: ya se encontró el lugar y se está abriendo su detalle.
 type Estado = 'listo' | 'buscando' | 'no-encontrado' | 'error' | 'abriendo';
 
@@ -35,19 +39,15 @@ export default function Escanear() {
   const [codigoLeido, setCodigoLeido] = useState('');
   const [codigoManual, setCodigoManual] = useState('');
 
-  // La cámara avisa varias veces por segundo mientras ve el mismo QR:
-  // esta bandera evita buscar (y abrir el detalle) más de una vez.
+  // Evita buscar (y abrir el detalle) dos veces el código escrito a mano.
   const ocupado = useRef(false);
-  // Al regresar del detalle, el celular puede seguir apuntando al mismo QR:
-  // ese código se ignora unos segundos para no volver a abrirlo solo.
-  const ultimoAbierto = useRef<string | null>(null);
-  const ignorarHasta = useRef(0);
+  // Ficha viva: toda la lógica de la cámara (caché, posición, eventos, favoritos, tiempo real).
+  const ar = useFichaViva(enFoco);
 
   // Cada vez que se vuelve a esta pestaña, el escáner queda listo otra vez.
   useFocusEffect(
     useCallback(() => {
       ocupado.current = false;
-      ignorarHasta.current = Date.now() + 5000;
       setEstado('listo');
       setMensaje(null);
     }, []),
@@ -71,7 +71,6 @@ export default function Escanear() {
       }
       setEstado('abriendo');
       setCodigoManual('');
-      ultimoAbierto.current = limpio;
       // ocupado se queda en true: se libera al regresar a esta pestaña (useFocusEffect).
       router.push({ pathname: '/lugar/[id]', params: { id: lugar.id, origen: 'qr' } });
     } catch (e) {
@@ -79,12 +78,6 @@ export default function Escanear() {
       setMensaje(e instanceof Error ? e.message : 'No se pudo buscar el código.');
       setEstado('error');
     }
-  }
-
-  function alEscanear(resultado: BarcodeScanningResult) {
-    const texto = resultado.data.trim();
-    if (texto === ultimoAbierto.current && Date.now() < ignorarHasta.current) return;
-    void buscar(texto);
   }
 
   function escanearOtro() {
@@ -134,23 +127,27 @@ export default function Escanear() {
             style={StyleSheet.absoluteFill}
             facing="back"
             barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={estado === 'listo' ? alEscanear : undefined}
+            onBarcodeScanned={estado === 'listo' ? ar.alDetectar : undefined}
           />
         )}
-        <View style={s.marcoContenedor}>
-          <View style={s.marco} />
-          <Text style={s.instruccion}>Apunta al código QR del lugar</Text>
-        </View>
+        {/* La guía se oculta mientras hay una ficha a la vista. */}
+        {!ar.lugar && (
+          <View style={s.marcoContenedor}>
+            <View style={s.marco} />
+            <Text style={s.instruccion}>Apunta al código QR del lugar</Text>
+          </View>
+        )}
+        {enFoco && <CapaAR ficha={ar} />}
       </>
     );
   }
 
   return (
     <KeyboardAvoidingView
-      style={s.pantalla}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-    >
+     style={s.pantalla}
+     behavior="padding"
+     keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
+    > 
       <View style={s.zonaCamara}>
         {camara}
 
@@ -295,6 +292,8 @@ const s = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colores.borde,
     padding: espacio.m,
+    // La barra de pestañas flotante tapa el borde inferior: el campo y el botón quedan arriba de ella.
+    paddingBottom: 112,
     gap: espacio.s,
   },
   manualTitulo: { fontSize: 14, fontWeight: '600', color: colores.texto },

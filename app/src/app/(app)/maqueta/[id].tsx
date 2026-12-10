@@ -1,6 +1,7 @@
-// Realidad aumentada de un lugar: visor 3D (<model-viewer> dentro de un WebView), ficha flotante
+// Visor de la maqueta 3D de un lugar (<model-viewer> dentro de un WebView), con ficha flotante
 // con los datos del lugar y, en Android, el botón "Ver en tu espacio" (Scene Viewer de Google).
-// Lo abre el botón "Ver en AR" del detalle del lugar.
+// Se abre con el botón "Ver en AR" del detalle del lugar (lugar/[id].tsx) y de la ficha viva
+// de la pestaña Escanear (FichaAR.tsx); ambos aparecen solo si el lugar tiene modelo 3D.
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import type { LugarDetalle } from '@guia/compartido';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -56,6 +57,8 @@ function armarHtml(modeloUrl: string, nombre: string, escala: number): string {
 <script type="module" src="${URL_MODEL_VIEWER}" onerror="enviar({ tipo: 'error', detalle: 'script' })"></script>
 </head>
 <body>
+<!-- Sin los atributos "ar" ni "ar-modes": su botón interno intenta abrir intent:// y el WebView
+     no lo permite. La AR se abre con el botón nativo "Ver en tu espacio". -->
 <model-viewer id="visor" camera-controls touch-action="pan-y" auto-rotate></model-viewer>
 <script>
   var visor = document.getElementById('visor');
@@ -176,6 +179,7 @@ export default function PantallaAR() {
           'https://arvr.google.com/scene-viewer/1.0' +
           `?file=${encodeURIComponent(lugar.modelo_url)}` +
           '&mode=ar_preferred' +
+          '&resizable=true' +
           `&title=${encodeURIComponent(lugar.nombre)}`,
         packageName: 'com.google.android.googlequicksearchbox',
       });
@@ -337,7 +341,7 @@ export default function PantallaAR() {
 
   return (
     <View style={s.pantalla}>
-      <Stack.Screen options={{ title: lugar?.nombre ?? 'Realidad aumentada' }} />
+      <Stack.Screen options={{ title: lugar?.nombre ?? 'Ver en AR' }} />
       {contenido}
     </View>
   );

@@ -96,9 +96,9 @@ export default function DetalleLugar() {
     }
   }
 
-  // Abre la pantalla de realidad aumentada de este lugar.
+  // Abre el visor 3D del lugar, desde donde se puede ver en el espacio real.
   function abrirAR() {
-    router.push({ pathname: '/ar/[id]', params: { id } });
+    router.push({ pathname: '/maqueta/[id]', params: { id } });
   }
 
   // Regresa a las pestañas y abre el mapa con este lugar seleccionado.

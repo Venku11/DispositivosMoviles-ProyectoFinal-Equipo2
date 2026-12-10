@@ -11,6 +11,7 @@
     "app": "npm run start -w app",
     "web": "npm run dev -w web",
     "usuarios-demo": "node --env-file=.env scripts/crear-usuarios-demo.mjs",
+    "modelos-3d": "node scripts/generar-modelos-3d.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present"
   }
 }
