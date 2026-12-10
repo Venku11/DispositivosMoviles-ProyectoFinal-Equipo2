@@ -49,6 +49,9 @@ export default function Mapa() {
   const router = useRouter();
   const { top } = useSafeAreaInsets();
   const { anclaSobreBarra } = useEspacioBarra();
+  // Debajo de los filtros y de los dos botones que dibuja MapaCampus (ubicación y satélite).
+  const topControles3D =
+    top + espacio.sm + alturas.chip + espacio.sm + 2 * (alturas.controlCompacto + espacio.s);
   const params = useLocalSearchParams<{ lugar?: string; t?: string }>();
   const [lugares, setLugares] = useState<Lugar[] | null>(null);
   const [categorias, setCategorias] = useState<Categoria[]>([]);
@@ -154,14 +157,14 @@ export default function Mapa() {
         ))}
       </ScrollView>
 
-      {/* Recorrido 3D interactivo del campus: a la izquierda, a la altura de los botones del mapa. */}
-      <Boton
-        titulo="Vista 3D del Campus"
-        variante="ar"
-        compacto
+      {/* Recorrido 3D del campus: botón de ícono, en la misma columna que ubicación y satélite
+          (esos dos los dibuja MapaCampus; este va justo debajo de ellos). */}
+      <BotonIcono
+        icono="cube-outline"
+        etiqueta="Abrir la vista 3D del campus"
+        variante="cristalClaro"
         onPress={() => router.push('/(app)/recorrido-3d')}
-        accessibilityLabel="Abrir la vista 3D del campus"
-        style={[s.boton3D, { top: top + espacio.sm + alturas.chip + espacio.sm }]}
+        style={[s.boton3D, { top: topControles3D }]}
       />
 
       {lugares === null && !error && (
@@ -309,7 +312,9 @@ function TarjetaLugar({
 
       <View style={s.acciones}>
         <Boton titulo="Ver detalle" variante="primario" compacto onPress={onAbrir} style={s.accion} />
-        <Boton titulo="Ver en AR" variante="ar" compacto onPress={onAbrirAR} style={s.accion} />
+        {lugar.modelo_url && (
+          <Boton titulo="Ver en AR" variante="ar" compacto onPress={onAbrirAR} style={s.accion} />
+        )}
         {tieneMarcador && (
           <Boton
             titulo="Cómo llegar"
@@ -374,6 +379,6 @@ const s = StyleSheet.create({
   suave: { color: colores.textoSuave, flexShrink: 1 },
   acciones: { flexDirection: 'row', flexWrap: 'wrap', gap: espacio.s },
   accion: { flexGrow: 1, flexBasis: 0, minWidth: 120 },
-  // `top` (debajo de los filtros, a la altura de los botones del mapa) se calcula en el render.
-  boton3D: { position: 'absolute', left: MARGEN_PANTALLA, zIndex: zIndex.controles },
+  // `top` (debajo de los botones de ubicación y satélite) se calcula en el render.
+  boton3D: { position: 'absolute', right: MARGEN_PANTALLA, zIndex: zIndex.controles },
 });
